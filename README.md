@@ -1,6 +1,6 @@
 # Seizure-Track
 
-Seizure-Track adalah aplikasi mobile Flutter untuk kebutuhan klien mahasiswa kesehatan. Aplikasi ini dirancang sebagai media edukasi dan pencatatan kesehatan sederhana untuk membantu orang tua memantau kejadian kejang demam pada anak.
+Seizure-Track adalah aplikasi mobile Flutter untuk kebutuhan klien bWFoYXNpc3dhIGtlc2VoYXRhbg==. Aplikasi ini dirancang sebagai media edukasi dan pencatatan kesehatan sederhana untuk membantu orang tua memantau kejadian kejang demam pada anak.
 
 Target utama aplikasi ini saat ini adalah pengguna Android dengan tampilan portrait-only.
 
@@ -124,7 +124,6 @@ Yang sudah ada:
 Yang belum final / belum production-ready:
 
 - backend Firebase
-- login Google
 - push notification sungguhan
 - local notification terjadwal
 - panel admin
@@ -152,13 +151,3 @@ Untuk pengecekan:
 dart analyze
 flutter test
 ```
-
-## Catatan Repo
-
-- `pubspec.lock` sengaja disimpan untuk menjaga dependency aplikasi tetap stabil.
-- File cache, build artifact, local config, dan file sensitif sudah diatur melalui `.gitignore`.
-- File signing, file Firebase, dan secret environment tidak boleh di-commit ke repo publik.
-
-## Ringkasan
-
-Seizure-Track pada repo ini adalah prototype/aplikasi klien Android untuk edukasi dan pencatatan kejang demam anak, dengan fokus pada UI, flow pengguna, validasi form, dan penyimpanan lokal dasar. Untuk tahap production penuh, aplikasi ini masih memerlukan backend, notifikasi sungguhan, dan integrasi layanan cloud.
