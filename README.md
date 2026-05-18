@@ -1,6 +1,6 @@
 # Seizure-Track
 
-Seizure-Track adalah aplikasi mobile Flutter untuk kebutuhan klien bWFoYXNpc3dhIGtlc2VoYXRhbg==. Aplikasi ini dirancang sebagai media edukasi dan pencatatan kesehatan sederhana untuk membantu orang tua memantau kejadian kejang demam pada anak.
+Seizure-Track adalah aplikasi mobile Flutter untuk kebutuhan klien bWFoYXNpc3dhIGtlc2VoYXRhbg==. Aplikasi ini dirancang sebagai media edukasi dan pencatatan kesehatan sederhana untuk membantu pengguna memantau berbagai kondisi kesehatan, mencatat riwayat kejadian, serta menyediakan tips, panduan penanganan, dan konten edukasi kesehatan secara praktis.
 
 Target utama aplikasi ini saat ini adalah pengguna Android dengan tampilan portrait-only.
 
