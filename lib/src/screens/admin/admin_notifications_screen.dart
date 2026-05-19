@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -7,6 +10,7 @@ import '../../state/app_content_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/app_dialogs.dart';
 import '../../utils/app_feedback.dart';
+import '../../utils/firebase_error_messages.dart';
 import '../../utils/app_picker_helpers.dart';
 import '../../widgets/admin_shell.dart';
 import '../../widgets/app_buttons.dart';
@@ -279,11 +283,40 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
       timeLabel: _effectiveDetailLabel,
       typeKey: _typeKey,
     );
-    await content.upsertReminder(reminder);
-    if (!mounted) {
-      return;
+    try {
+      await content.upsertReminder(reminder);
+      if (!mounted) {
+        return;
+      }
+      Navigator.pop(context, true);
+    } on TimeoutException {
+      if (!mounted) {
+        return;
+      }
+      AppFeedback.error(
+        context,
+        'Penyimpanan memakan waktu terlalu lama. Coba lagi.',
+      );
+    } on FirebaseException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      AppFeedback.error(
+        context,
+        firebaseActionErrorMessage(error, actionLabel: 'menyimpan pesan'),
+      );
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      AppFeedback.error(context, 'Pesan belum bisa disimpan. Coba lagi.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
     }
-    Navigator.pop(context, true);
   }
 
   bool get _needsDate => _typeKey == ReminderTypeCatalog.checkup;

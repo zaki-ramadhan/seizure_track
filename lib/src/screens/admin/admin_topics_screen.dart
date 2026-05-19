@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/app_content.dart';
@@ -7,6 +8,7 @@ import '../../state/app_content_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/app_dialogs.dart';
 import '../../utils/app_feedback.dart';
+import '../../utils/firebase_error_messages.dart';
 import '../../widgets/admin_shell.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_text_fields.dart';
@@ -77,7 +79,7 @@ class _AdminTopicsScreenState extends State<AdminTopicsScreen> {
           const SizedBox(height: 18),
           AppTextField(
             label: 'Cari materi',
-            hintText: 'Cari nama tab atau judul materi',
+            hintText: 'Cari kategori atau judul materi',
             controller: _searchController,
             prefixIcon: const Icon(Icons.search_rounded),
             textInputAction: TextInputAction.search,
@@ -94,7 +96,7 @@ class _AdminTopicsScreenState extends State<AdminTopicsScreen> {
           if (filteredTopics.isEmpty)
             const _SearchResultEmptyState(
               title: 'Materi tidak ditemukan',
-              description: 'Coba nama tab atau judul lain.',
+              description: 'Coba kategori atau judul lain.',
             )
           else
             ...filteredTopics.map(
@@ -478,12 +480,40 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
       highlightTitle: _highlightTitleController.text.trim(),
       bullets: bullets,
     );
-
-    await content.upsertEducationTopic(topic);
-    if (!mounted) {
-      return;
+    try {
+      await content.upsertEducationTopic(topic);
+      if (!mounted) {
+        return;
+      }
+      Navigator.pop(context, true);
+    } on TimeoutException {
+      if (!mounted) {
+        return;
+      }
+      AppFeedback.error(
+        context,
+        'Penyimpanan memakan waktu terlalu lama. Coba lagi.',
+      );
+    } on FirebaseException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      AppFeedback.error(
+        context,
+        firebaseActionErrorMessage(error, actionLabel: 'menyimpan materi'),
+      );
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      AppFeedback.error(context, 'Materi belum bisa disimpan. Coba lagi.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
     }
-    Navigator.pop(context, true);
   }
 
   @override
@@ -509,12 +539,12 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
               ),
               const SizedBox(height: 18),
               AppTextField(
-                label: 'Nama tab',
+                label: 'Kategori materi',
                 hintText: 'Pengertian / Penyebab / Tanda Gejala',
                 controller: _tabLabelController,
                 isRequired: true,
                 validator: (value) => (value == null || value.trim().isEmpty)
-                    ? 'Nama tab wajib diisi.'
+                    ? 'Kategori materi wajib diisi.'
                     : null,
               ),
               const SizedBox(height: 14),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:flutter/material.dart';
 
@@ -8,6 +9,7 @@ import '../../state/app_content_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/app_dialogs.dart';
 import '../../utils/app_feedback.dart';
+import '../../utils/firebase_error_messages.dart';
 import '../../widgets/admin_shell.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_dropdown_field.dart';
@@ -27,6 +29,7 @@ class _AdminGuidesScreenState extends State<AdminGuidesScreen> {
   final _searchController = TextEditingController();
   Timer? _searchDebounce;
   String _searchQuery = '';
+  bool _isAscendingOrder = true;
 
   @override
   void dispose() {
@@ -64,7 +67,11 @@ class _AdminGuidesScreenState extends State<AdminGuidesScreen> {
   Widget build(BuildContext context) {
     final content = AppContentScope.of(context);
     final steps = content.primaryGuideSteps;
-    final filteredSteps = steps.where(_matchesGuide).toList(growable: false);
+    final filteredSteps = steps.where(_matchesGuide).toList(growable: true)
+      ..sort((left, right) {
+        final comparison = left.number.compareTo(right.number);
+        return _isAscendingOrder ? comparison : -comparison;
+      });
     final titleCount = _searchQuery.isEmpty
         ? '${steps.length}'
         : '${filteredSteps.length} dari ${steps.length}';
@@ -86,11 +93,26 @@ class _AdminGuidesScreenState extends State<AdminGuidesScreen> {
             onChanged: _handleSearchChanged,
           ),
           const SizedBox(height: 18),
-          Text(
-            'Urutan Langkah ($titleCount)',
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Urutan Langkah ($titleCount)',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(width: 12),
+              _SortOrderToggle(
+                isAscending: _isAscendingOrder,
+                onPressed: () {
+                  setState(() {
+                    _isAscendingOrder = !_isAscendingOrder;
+                  });
+                },
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           if (filteredSteps.isEmpty)
@@ -150,6 +172,39 @@ class _AdminGuidesScreenState extends State<AdminGuidesScreen> {
       return;
     }
     AppFeedback.success(context, 'Langkah berhasil dihapus.');
+  }
+}
+
+class _SortOrderToggle extends StatelessWidget {
+  const _SortOrderToggle({required this.isAscending, required this.onPressed});
+
+  final bool isAscending;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = isAscending
+        ? Icons.arrow_upward_rounded
+        : Icons.arrow_downward_rounded;
+
+    return Tooltip(
+      message: isAscending
+          ? 'Urutkan dari nomor kecil ke besar'
+          : 'Urutkan dari nomor besar ke kecil',
+      child: OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.adminPrimary,
+          side: BorderSide(color: AppColors.adminAccent.withValues(alpha: 0.5)),
+          minimumSize: const Size(44, 42),
+          padding: const EdgeInsets.all(10),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        child: Icon(icon, size: 18),
+      ),
+    );
   }
 }
 
@@ -402,11 +457,40 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
       description: _descriptionController.text.trim(),
       iconKey: _selectedIconKey,
     );
-    await content.upsertGuideStep(step);
-    if (!mounted) {
-      return;
+    try {
+      await content.upsertGuideStep(step);
+      if (!mounted) {
+        return;
+      }
+      Navigator.pop(context, true);
+    } on TimeoutException {
+      if (!mounted) {
+        return;
+      }
+      AppFeedback.error(
+        context,
+        'Penyimpanan memakan waktu terlalu lama. Coba lagi.',
+      );
+    } on FirebaseException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      AppFeedback.error(
+        context,
+        firebaseActionErrorMessage(error, actionLabel: 'menyimpan langkah'),
+      );
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      AppFeedback.error(context, 'Langkah belum bisa disimpan. Coba lagi.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
     }
-    Navigator.pop(context, true);
   }
 
   @override

@@ -47,7 +47,7 @@ class FirebaseAuthService {
   Future<void> signOut() => _auth.signOut();
 
   Future<void> changePassword({
-    required String currentPassword,
+    String? currentPassword,
     required String newPassword,
   }) async {
     final user = _auth.currentUser;
@@ -59,11 +59,15 @@ class FirebaseAuthService {
       );
     }
 
-    final credential = EmailAuthProvider.credential(
-      email: email.trim(),
-      password: currentPassword.trim(),
-    );
-    await user.reauthenticateWithCredential(credential);
+    final normalizedCurrentPassword = currentPassword?.trim() ?? '';
+    if (normalizedCurrentPassword.isNotEmpty) {
+      final credential = EmailAuthProvider.credential(
+        email: email.trim(),
+        password: normalizedCurrentPassword,
+      );
+      await user.reauthenticateWithCredential(credential);
+    }
+
     await user.updatePassword(newPassword.trim());
   }
 

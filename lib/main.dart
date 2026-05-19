@@ -20,9 +20,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   FirebaseFirestore.instance.settings = const Settings(
     persistenceEnabled: false,
   );
@@ -33,7 +31,10 @@ Future<void> main() async {
     FirebaseFirestore.instance,
     FirebaseAuth.instance,
   );
-  final contentService = FirestoreContentService(FirebaseFirestore.instance);
+  final contentService = FirestoreContentService(
+    FirebaseFirestore.instance,
+    FirebaseAuth.instance,
+  );
   const seedService = FirebaseSeedService();
   try {
     await seedService.seed();

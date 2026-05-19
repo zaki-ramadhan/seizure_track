@@ -30,6 +30,24 @@ class AdminShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = AppSessionScope.of(context);
+    if (!session.isAdmin) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) {
+          return;
+        }
+        AppFeedback.queueError('Halaman ini hanya untuk akun admin.');
+        Navigator.pushNamedAndRemoveUntil(
+          context,
+          LoginScreen.routeName,
+          (route) => false,
+        );
+      });
+      return const Scaffold(
+        backgroundColor: Color(0xFFF7FAFD),
+        body: SafeArea(child: Center(child: CircularProgressIndicator())),
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF7FAFD),
       appBar: AppBar(

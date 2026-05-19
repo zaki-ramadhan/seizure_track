@@ -23,7 +23,6 @@ class _AdminAccountScreenState extends State<AdminAccountScreen> {
   final _passwordFormKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
-  final _currentPasswordController = TextEditingController();
   final _newPasswordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   bool _profileLoading = false;
@@ -43,7 +42,6 @@ class _AdminAccountScreenState extends State<AdminAccountScreen> {
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
-    _currentPasswordController.dispose();
     _newPasswordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -82,8 +80,7 @@ class _AdminAccountScreenState extends State<AdminAccountScreen> {
       _passwordLoading = true;
     });
     final session = AppSessionScope.of(context);
-    final changed = await session.changePassword(
-      currentPassword: _currentPasswordController.text,
+    final message = await session.changePassword(
       newPassword: _newPasswordController.text,
     );
     if (!mounted) {
@@ -92,11 +89,10 @@ class _AdminAccountScreenState extends State<AdminAccountScreen> {
     setState(() {
       _passwordLoading = false;
     });
-    if (!changed) {
-      AppFeedback.error(context, 'Password saat ini tidak cocok.');
+    if (message != null) {
+      AppFeedback.error(context, message);
       return;
     }
-    _currentPasswordController.clear();
     _newPasswordController.clear();
     _confirmPasswordController.clear();
     AppFeedback.success(context, 'Password admin berhasil diperbarui.');
@@ -184,14 +180,6 @@ class _AdminAccountScreenState extends State<AdminAccountScreen> {
               key: _passwordFormKey,
               child: Column(
                 children: [
-                  AppTextField(
-                    label: 'Password saat ini',
-                    controller: _currentPasswordController,
-                    obscureText: true,
-                    isRequired: true,
-                    validator: FormValidators.password,
-                  ),
-                  const SizedBox(height: 16),
                   AppTextField(
                     label: 'Password baru',
                     controller: _newPasswordController,

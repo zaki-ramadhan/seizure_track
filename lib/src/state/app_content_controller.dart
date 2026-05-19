@@ -13,7 +13,8 @@ class AppContentController extends ChangeNotifier {
   bool _isInitialized = false;
 
   bool get isInitialized => _isInitialized;
-  List<EducationTopic> get educationTopics => List.unmodifiable(_educationTopics);
+  List<EducationTopic> get educationTopics =>
+      List.unmodifiable(_educationTopics);
   List<GuideStep> get guideSteps => List.unmodifiable(_guideSteps);
   List<ReminderItem> get reminders => List.unmodifiable(_reminders);
   List<EducationTopic> get primaryEducationTopics => educationTopics;
@@ -38,38 +39,84 @@ class AppContentController extends ChangeNotifier {
 
   Future<void> upsertEducationTopic(EducationTopic topic) async {
     await _contentService.upsertEducationTopic(topic);
-    _educationTopics = await _contentService.getEducationTopics();
+    _educationTopics = _sortEducationTopics(
+      _upsertById(_educationTopics, topic, (item) => item.id),
+    );
     notifyListeners();
   }
 
   Future<void> deleteEducationTopic(String id) async {
     await _contentService.deleteEducationTopic(id);
-    _educationTopics = await _contentService.getEducationTopics();
+    _educationTopics = _educationTopics
+        .where((item) => item.id != id)
+        .toList(growable: false);
     notifyListeners();
   }
 
   Future<void> upsertGuideStep(GuideStep step) async {
     await _contentService.upsertGuideStep(step);
-    _guideSteps = await _contentService.getGuideSteps();
+    _guideSteps = _sortGuideSteps(
+      _upsertById(_guideSteps, step, (item) => item.id),
+    );
     notifyListeners();
   }
 
   Future<void> deleteGuideStep(String id) async {
     await _contentService.deleteGuideStep(id);
-    _guideSteps = await _contentService.getGuideSteps();
+    _guideSteps = _guideSteps
+        .where((item) => item.id != id)
+        .toList(growable: false);
     notifyListeners();
   }
 
   Future<void> upsertReminder(ReminderItem reminder) async {
     await _contentService.upsertReminder(reminder);
-    _reminders = await _contentService.getReminders();
+    _reminders = _upsertById(_reminders, reminder, (item) => item.id);
     notifyListeners();
   }
 
   Future<void> deleteReminder(String id) async {
     await _contentService.deleteReminder(id);
-    _reminders = await _contentService.getReminders();
+    _reminders = _reminders
+        .where((item) => item.id != id)
+        .toList(growable: false);
     notifyListeners();
+  }
+
+  static List<T> _upsertById<T>(
+    List<T> items,
+    T nextItem,
+    String Function(T item) idSelector,
+  ) {
+    final nextId = idSelector(nextItem);
+    final nextItems = items.toList(growable: true);
+    final existingIndex = nextItems.indexWhere(
+      (item) => idSelector(item) == nextId,
+    );
+    if (existingIndex >= 0) {
+      nextItems[existingIndex] = nextItem;
+    } else {
+      nextItems.add(nextItem);
+    }
+    return nextItems.toList(growable: false);
+  }
+
+  static List<EducationTopic> _sortEducationTopics(List<EducationTopic> items) {
+    const tabOrder = {'Pengertian': 0, 'Penyebab': 1, 'Tanda Gejala': 2};
+    final sorted = items.toList(growable: false);
+    return [...sorted]..sort((a, b) {
+      final left = tabOrder[a.tabLabel] ?? 99;
+      final right = tabOrder[b.tabLabel] ?? 99;
+      if (left != right) {
+        return left.compareTo(right);
+      }
+      return a.title.compareTo(b.title);
+    });
+  }
+
+  static List<GuideStep> _sortGuideSteps(List<GuideStep> items) {
+    final sorted = items.toList(growable: false);
+    return [...sorted]..sort((a, b) => a.number.compareTo(b.number));
   }
 }
 

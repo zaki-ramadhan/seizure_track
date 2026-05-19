@@ -19,14 +19,12 @@ class ChangePasswordScreen extends StatefulWidget {
 
 class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _currentPasswordController = TextEditingController();
   final _newPasswordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   bool _isSubmitting = false;
 
   @override
   void dispose() {
-    _currentPasswordController.dispose();
     _newPasswordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -42,8 +40,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     });
 
     final session = AppSessionScope.of(context);
-    final success = await session.changePassword(
-      currentPassword: _currentPasswordController.text,
+    final message = await session.changePassword(
       newPassword: _newPasswordController.text,
     );
     if (!mounted) {
@@ -52,8 +49,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     setState(() {
       _isSubmitting = false;
     });
-    if (!success) {
-      AppFeedback.error(context, 'Password saat ini tidak cocok.');
+    if (message != null) {
+      AppFeedback.error(context, message);
       return;
     }
 
@@ -76,22 +73,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               child: Column(
                 children: [
                   AppTextField(
-                    label: 'Password saat ini',
-                    hintText: 'Masukkan password lama',
-                    controller: _currentPasswordController,
-                    obscureText: true,
-                    textInputAction: TextInputAction.next,
-                    isRequired: true,
-                    prefixIcon: const Icon(Icons.lock_outline_rounded),
-                    validator: FormValidators.password,
-                  ),
-                  const SizedBox(height: 16),
-                  AppTextField(
                     label: 'Password baru',
                     hintText: 'Minimal 8 karakter',
                     controller: _newPasswordController,
                     obscureText: true,
-                    textInputAction: TextInputAction.next,
+                    textInputAction: TextInputAction.done,
                     isRequired: true,
                     prefixIcon: const Icon(Icons.lock_reset_rounded),
                     validator: FormValidators.password,

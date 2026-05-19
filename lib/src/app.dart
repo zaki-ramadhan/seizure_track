@@ -53,7 +53,7 @@ class SeizureTrackApp extends StatelessWidget {
       WelcomeScreen.routeName: (context) => const WelcomeScreen(),
       LoginScreen.routeName: (context) => const LoginScreen(),
       RegisterScreen.routeName: (context) => const RegisterScreen(),
-      AdminLoginScreen.routeName: (context) => const LoginScreen(),
+      AdminLoginScreen.routeName: (context) => const AdminLoginScreen(),
       AdminAccountScreen.routeName: (context) => const AdminAccountScreen(),
       AdminDashboardScreen.routeName: (context) => const AdminDashboardScreen(),
       AdminTopicsScreen.routeName: (context) => const AdminTopicsScreen(),
@@ -68,7 +68,8 @@ class SeizureTrackApp extends StatelessWidget {
       EducationScreen.routeName: (context) => const EducationScreen(),
       GuideScreen.routeName: (context) => const GuideScreen(),
       IncidentScreen.routeName: (context) => const IncidentScreen(),
-      IncidentHistoryScreen.routeName: (context) => const IncidentHistoryScreen(),
+      IncidentHistoryScreen.routeName: (context) =>
+          const IncidentHistoryScreen(),
       NotificationsScreen.routeName: (context) => const NotificationsScreen(),
       NotificationHistoryScreen.routeName: (context) =>
           const NotificationHistoryScreen(),

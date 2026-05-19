@@ -340,8 +340,8 @@ class AppSessionController extends ChangeNotifier {
     }
   }
 
-  Future<bool> changePassword({
-    required String currentPassword,
+  Future<String?> changePassword({
+    String? currentPassword,
     required String newPassword,
   }) async {
     try {
@@ -349,11 +349,11 @@ class AppSessionController extends ChangeNotifier {
         currentPassword: currentPassword,
         newPassword: newPassword,
       );
-      return true;
-    } on FirebaseAuthException {
-      return false;
+      return null;
+    } on FirebaseAuthException catch (error) {
+      return _mapChangePasswordError(error);
     } catch (_) {
-      return false;
+      return 'Password gagal diperbarui. Silakan coba lagi.';
     }
   }
 
@@ -468,7 +468,7 @@ class AppSessionController extends ChangeNotifier {
       case 'too-many-requests':
         return 'Terlalu banyak percobaan. Coba beberapa saat lagi.';
       case 'operation-not-allowed':
-        return 'Login email/password belum diaktifkan di Firebase Authentication.';
+        return 'Metode masuk ini belum tersedia.';
       default:
         return admin
             ? 'Login admin gagal. Silakan coba lagi.'
@@ -483,20 +483,20 @@ class AppSessionController extends ChangeNotifier {
   }) {
     switch (error.code) {
       case 'permission-denied':
-        return 'Akses database ditolak. Cek Firestore rules dan role akun.';
+        return 'Akun ini belum punya akses ke data yang dibutuhkan.';
       case 'unavailable':
-        return 'Database sedang tidak tersedia. Coba lagi beberapa saat.';
+        return 'Layanan sedang tidak tersedia. Coba lagi beberapa saat.';
       case 'failed-precondition':
-        return 'Cloud Firestore belum siap. Pastikan database sudah dibuat di Firebase Console.';
+        return 'Layanan belum siap. Coba lagi nanti.';
       case 'not-found':
-        return 'Data backend yang dibutuhkan belum ditemukan.';
+        return 'Data yang dibutuhkan belum ditemukan.';
       default:
         if (registerFlow) {
-          return 'Akun berhasil dibuat di Auth, tetapi data pengguna gagal disimpan ke database.';
+          return 'Akun berhasil dibuat, tetapi data profil belum bisa disimpan.';
         }
         return admin
-            ? 'Login admin berhasil ke Auth, tetapi data admin gagal dibaca dari database.'
-            : 'Login berhasil ke Auth, tetapi data pengguna gagal dibaca dari database.';
+            ? 'Login admin berhasil, tetapi data akun admin belum bisa dimuat.'
+            : 'Login berhasil, tetapi data akun belum bisa dimuat.';
     }
   }
 
@@ -512,6 +512,25 @@ class AppSessionController extends ChangeNotifier {
         return 'Koneksi internet bermasalah. Coba lagi.';
       default:
         return 'Perubahan profil belum bisa disimpan. Silakan coba lagi.';
+    }
+  }
+
+  String _mapChangePasswordError(FirebaseAuthException error) {
+    switch (error.code) {
+      case 'weak-password':
+        return 'Password baru terlalu lemah. Gunakan minimal 8 karakter.';
+      case 'requires-recent-login':
+        return 'Sesi login sudah terlalu lama. Silakan login ulang lalu coba lagi.';
+      case 'network-request-failed':
+        return 'Koneksi internet bermasalah. Coba lagi.';
+      case 'too-many-requests':
+        return 'Terlalu banyak percobaan. Coba beberapa saat lagi.';
+      case 'invalid-credential':
+      case 'invalid-login-credentials':
+      case 'wrong-password':
+        return 'Password saat ini tidak cocok.';
+      default:
+        return 'Password gagal diperbarui. Silakan coba lagi.';
     }
   }
 

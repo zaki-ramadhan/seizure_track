@@ -71,7 +71,10 @@ class FirebaseSeedService {
     final secondaryAuth = FirebaseAuth.instanceFor(app: secondaryApp);
     final secondaryFirestore = FirebaseFirestore.instanceFor(app: secondaryApp);
     final userService = FirestoreUserService(secondaryFirestore, secondaryAuth);
-    final contentService = FirestoreContentService(secondaryFirestore);
+    final contentService = FirestoreContentService(
+      secondaryFirestore,
+      secondaryAuth,
+    );
 
     try {
       UserCredential? credential;
