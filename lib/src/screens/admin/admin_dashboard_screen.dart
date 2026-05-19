@@ -44,18 +44,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         children: [
-          _AdminWelcomeCard(
-            topicCount: topics.length,
-            guideCount: guides.length,
-            reminderCount: reminders.length,
-          ),
+          const _AdminWelcomeCard(),
           const SizedBox(height: 16),
           AppPrimaryButton(
             label: 'Atur Materi Edukasi',
             icon: Icons.auto_stories_rounded,
             backgroundColor: AppColors.adminPrimary,
             onPressed: () {
-              Navigator.pushReplacementNamed(context, AdminTopicsScreen.routeName);
+              Navigator.pushReplacementNamed(
+                context,
+                AdminTopicsScreen.routeName,
+              );
             },
           ),
           const SizedBox(height: 18),
@@ -66,40 +65,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _SummaryCard(
-                  value: '${topics.length}',
-                  label: 'Materi edukasi',
-                  note: 'Siap ditampilkan',
-                  icon: Icons.menu_book_rounded,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _SummaryCard(
-                  value: '${guides.length}',
-                  label: 'Langkah panduan',
-                  note: 'Urutan aktif',
-                  icon: Icons.format_list_numbered_rounded,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _WideSummaryCard(
-            title: 'Pesan dan pengingat pasien',
-            value: '${reminders.length} item',
-            description:
-                'Gunakan halaman ini untuk memperbarui pengingat obat, jadwal kontrol, dan tips harian.',
-            icon: Icons.notifications_active_outlined,
-            onTap: () {
-              Navigator.pushReplacementNamed(
-                context,
-                AdminNotificationsScreen.routeName,
-              );
-            },
+          _SummaryOverviewCard(
+            topicCount: topics.length,
+            guideCount: guides.length,
+            reminderCount: reminders.length,
           ),
           const SizedBox(height: 20),
           Text(
@@ -115,9 +84,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 'Perbarui isi bacaan utama yang tampil untuk pasien kejang demam.',
             icon: Icons.auto_stories_rounded,
             tint: AppColors.adminPrimary,
-            actionLabel: 'Buka Materi',
             onTap: () {
-              Navigator.pushReplacementNamed(context, AdminTopicsScreen.routeName);
+              Navigator.pushReplacementNamed(
+                context,
+                AdminTopicsScreen.routeName,
+              );
             },
           ),
           const SizedBox(height: 12),
@@ -127,9 +98,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 'Susun urutan langkah penanganan pertama yang tampil untuk pasien.',
             icon: Icons.route_rounded,
             tint: AppColors.adminAccent,
-            actionLabel: 'Buka Panduan',
             onTap: () {
-              Navigator.pushReplacementNamed(context, AdminGuidesScreen.routeName);
+              Navigator.pushReplacementNamed(
+                context,
+                AdminGuidesScreen.routeName,
+              );
             },
           ),
           const SizedBox(height: 12),
@@ -139,43 +112,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 'Atur pengingat dan informasi singkat yang tampil untuk pasien.',
             icon: Icons.mark_chat_unread_outlined,
             tint: AppColors.warning,
-            actionLabel: 'Buka Pesan',
             onTap: () {
               Navigator.pushReplacementNamed(
                 context,
                 AdminNotificationsScreen.routeName,
               );
             },
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'Cuplikan Konten',
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 12),
-          SectionCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _ContentPreviewRow(
-                  label: 'Materi terbaru',
-                  value: topics.isEmpty ? 'Belum ada materi' : topics.last.title,
-                ),
-                const SizedBox(height: 12),
-                _ContentPreviewRow(
-                  label: 'Langkah pertama',
-                  value: guides.isEmpty ? 'Belum ada langkah' : guides.first.title,
-                ),
-                const SizedBox(height: 12),
-                _ContentPreviewRow(
-                  label: 'Pesan teratas',
-                  value:
-                      reminders.isEmpty ? 'Belum ada pesan' : reminders.first.title,
-                ),
-              ],
-            ),
           ),
         ],
       ),
@@ -184,15 +126,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 }
 
 class _AdminWelcomeCard extends StatelessWidget {
-  const _AdminWelcomeCard({
-    required this.topicCount,
-    required this.guideCount,
-    required this.reminderCount,
-  });
-
-  final int topicCount;
-  final int guideCount;
-  final int reminderCount;
+  const _AdminWelcomeCard();
 
   @override
   Widget build(BuildContext context) {
@@ -232,16 +166,6 @@ class _AdminWelcomeCard extends StatelessWidget {
               height: 1.45,
             ),
           ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              _MiniStat(value: '$topicCount', label: 'Materi'),
-              const SizedBox(width: 10),
-              _MiniStat(value: '$guideCount', label: 'Panduan'),
-              const SizedBox(width: 10),
-              _MiniStat(value: '$reminderCount', label: 'Pesan'),
-            ],
-          ),
         ],
       ),
     );
@@ -267,95 +191,94 @@ class _AdminWelcomeCard extends StatelessWidget {
   }
 }
 
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({required this.value, required this.label});
-
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              value,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.white.withValues(alpha: 0.86),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({
-    required this.value,
-    required this.label,
-    required this.note,
-    required this.icon,
+class _SummaryOverviewCard extends StatelessWidget {
+  const _SummaryOverviewCard({
+    required this.topicCount,
+    required this.guideCount,
+    required this.reminderCount,
   });
 
-  final String value;
-  final String label;
-  final String note;
-  final IconData icon;
+  final int topicCount;
+  final int guideCount;
+  final int reminderCount;
 
   @override
   Widget build(BuildContext context) {
+    final totalItems = topicCount + guideCount + reminderCount;
+
     return SectionCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColors.surfaceMuted,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(icon, color: AppColors.adminPrimary, size: 24),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Konten aktif aplikasi',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Materi, panduan, dan pesan yang sedang tersedia untuk pengguna.',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.adminPrimary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '$totalItems',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.adminPrimaryDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 14),
-          Text(
-            value,
-            style: Theme.of(
-              context,
-            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+          const SizedBox(height: 18),
+          _SummaryMetricTile(
+            value: '$topicCount',
+            label: 'Materi edukasi',
+            icon: Icons.menu_book_rounded,
+            tint: AppColors.adminPrimary,
           ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            style: Theme.of(
-              context,
-            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+          const SizedBox(height: 12),
+          _SummaryMetricTile(
+            value: '$guideCount',
+            label: 'Langkah panduan',
+            icon: Icons.route_rounded,
+            tint: AppColors.adminAccent,
           ),
-          const SizedBox(height: 4),
-          Text(
-            note,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: AppColors.textSecondary,
-            ),
+          const SizedBox(height: 12),
+          _SummaryMetricTile(
+            value: '$reminderCount',
+            label: 'Pesan dan pengingat',
+            icon: Icons.notifications_active_outlined,
+            tint: AppColors.warning,
           ),
         ],
       ),
@@ -363,69 +286,60 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-class _WideSummaryCard extends StatelessWidget {
-  const _WideSummaryCard({
-    required this.title,
+class _SummaryMetricTile extends StatelessWidget {
+  const _SummaryMetricTile({
     required this.value,
-    required this.description,
+    required this.label,
     required this.icon,
-    required this.onTap,
+    required this.tint,
   });
 
-  final String title;
   final String value;
-  final String description;
+  final String label;
   final IconData icon;
-  final VoidCallback onTap;
+  final Color tint;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: SectionCard(
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    value,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    description,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
-                      height: 1.45,
-                    ),
-                  ),
-                ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: tint.withValues(alpha: 0.14)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.82),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, color: tint, size: 22),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+                height: 1.35,
               ),
             ),
-            const SizedBox(width: 16),
-            Container(
-              width: 58,
-              height: 58,
-              decoration: BoxDecoration(
-                color: AppColors.warning.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Icon(icon, color: AppColors.warning, size: 30),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              height: 1,
+              color: AppColors.textPrimary,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -437,7 +351,6 @@ class _ManageSectionCard extends StatelessWidget {
     required this.description,
     required this.icon,
     required this.tint,
-    required this.actionLabel,
     required this.onTap,
   });
 
@@ -445,61 +358,58 @@ class _ManageSectionCard extends StatelessWidget {
   final String description;
   final IconData icon;
   final Color tint;
-  final String actionLabel;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return SectionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return _AdminNavCard(
+      onTap: onTap,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 54,
-                height: 54,
-                decoration: BoxDecoration(
-                  color: tint.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Icon(icon, color: tint, size: 28),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      description,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
-                        height: 1.45,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: tint.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(icon, color: tint, size: 28),
           ),
-          const SizedBox(height: 16),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: SizedBox(
-              width: 168,
-              child: AppPrimaryButton(
-                label: actionLabel,
-                backgroundColor: tint,
-                onPressed: onTap,
-              ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  description,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: tint.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 14,
+              color: tint.withValues(alpha: 0.9),
             ),
           ),
         ],
@@ -508,36 +418,48 @@ class _ManageSectionCard extends StatelessWidget {
   }
 }
 
-class _ContentPreviewRow extends StatelessWidget {
-  const _ContentPreviewRow({required this.label, required this.value});
+class _AdminNavCard extends StatefulWidget {
+  const _AdminNavCard({required this.child, required this.onTap});
 
-  final String label;
-  final String value;
+  final Widget child;
+  final VoidCallback onTap;
+
+  @override
+  State<_AdminNavCard> createState() => _AdminNavCardState();
+}
+
+class _AdminNavCardState extends State<_AdminNavCard> {
+  bool _isPressed = false;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 110,
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: AppColors.textSecondary,
-            ),
-          ),
+    return Material(
+      color: _isPressed
+          ? AppColors.adminPrimary.withValues(alpha: 0.03)
+          : AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: _isPressed
+              ? AppColors.adminPrimary.withValues(alpha: 0.28)
+              : AppColors.border,
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            value,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-        ),
-      ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: widget.onTap,
+        onHighlightChanged: (value) {
+          if (_isPressed == value) {
+            return;
+          }
+          setState(() {
+            _isPressed = value;
+          });
+        },
+        splashColor: AppColors.adminPrimary.withValues(alpha: 0.08),
+        highlightColor: AppColors.adminPrimary.withValues(alpha: 0.05),
+        child: Padding(padding: const EdgeInsets.all(20), child: widget.child),
+      ),
     );
   }
 }

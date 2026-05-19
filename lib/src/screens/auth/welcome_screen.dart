@@ -5,7 +5,6 @@ import '../../state/app_session.dart';
 import '../../utils/app_feedback.dart';
 import '../../widgets/app_buttons.dart';
 import '../admin/admin_dashboard_screen.dart';
-import '../admin/admin_login_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
@@ -39,13 +38,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       body: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+            begin: Alignment(0, -1),
+            end: Alignment(0, 1),
             colors: [
               AppColors.starterAccent,
               AppColors.starterPrimary,
-              AppColors.starterSecondary,
+              Color(0xFF1F4F86),
             ],
+            stops: [0.0, 0.55, 1.0],
           ),
         ),
         child: SafeArea(
@@ -101,29 +101,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   onPressed: () {
                     Navigator.pushNamed(context, RegisterScreen.routeName);
                   },
-                ),
-                const SizedBox(height: 16),
-                TextButton(
-                  onPressed: () {
-                    Navigator.pushNamed(context, AdminLoginScreen.routeName);
-                  },
-                  child: const Text(
-                    'Masuk sebagai admin',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                TextButton(
-                  onPressed: () {
-                    Navigator.pushReplacementNamed(
-                      context,
-                      DashboardScreen.routeName,
-                    );
-                  },
-                  child: const Text(
-                    'Lihat rancangan aplikasi',
-                    style: TextStyle(color: Colors.white),
-                  ),
                 ),
               ],
             ),

@@ -28,9 +28,7 @@ class AdminGuidesScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         children: [
-          _GuidesHeader(
-            onAction: () => _showGuideForm(context),
-          ),
+          _GuidesHeader(onAction: () => _showGuideForm(context)),
           const SizedBox(height: 18),
           Text(
             'Urutan Langkah (${steps.length})',
@@ -64,7 +62,9 @@ class AdminGuidesScreen extends StatelessWidget {
     if (saved == true && context.mounted) {
       AppFeedback.success(
         context,
-        step == null ? 'Langkah berhasil ditambahkan.' : 'Langkah berhasil diperbarui.',
+        step == null
+            ? 'Langkah berhasil ditambahkan.'
+            : 'Langkah berhasil diperbarui.',
       );
     }
   }
@@ -110,9 +110,9 @@ class _GuidesHeader extends StatelessWidget {
                   children: [
                     Text(
                       'Susun langkah penanganan',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -218,6 +218,7 @@ class _GuideCard extends StatelessWidget {
                   icon: Icons.edit_outlined,
                   foregroundColor: AppColors.adminPrimary,
                   borderColor: AppColors.adminAccent.withValues(alpha: 0.55),
+                  verticalPadding: 14,
                   onPressed: onEdit,
                 ),
               ),
@@ -228,6 +229,7 @@ class _GuideCard extends StatelessWidget {
                   icon: Icons.delete_outline_rounded,
                   foregroundColor: AppColors.danger,
                   borderColor: AppColors.danger.withValues(alpha: 0.25),
+                  verticalPadding: 14,
                   onPressed: onDelete,
                 ),
               ),
@@ -344,8 +346,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
                 hintText: 'Masukkan judul langkah',
                 controller: _titleController,
                 isRequired: true,
-                validator: (value) =>
-                    (value == null || value.trim().isEmpty)
+                validator: (value) => (value == null || value.trim().isEmpty)
                     ? 'Judul langkah wajib diisi.'
                     : null,
               ),
@@ -356,8 +357,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
                 controller: _descriptionController,
                 maxLines: 3,
                 isRequired: true,
-                validator: (value) =>
-                    (value == null || value.trim().isEmpty)
+                validator: (value) => (value == null || value.trim().isEmpty)
                     ? 'Penjelasan langkah wajib diisi.'
                     : null,
               ),
@@ -394,8 +394,9 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
               ),
               const SizedBox(height: 20),
               AppPrimaryButton(
-                label:
-                    widget.step == null ? 'Simpan Langkah' : 'Perbarui Langkah',
+                label: widget.step == null
+                    ? 'Simpan Langkah'
+                    : 'Perbarui Langkah',
                 loadingLabel: 'Menyimpan langkah...',
                 isLoading: _isSubmitting,
                 backgroundColor: AppColors.adminPrimary,

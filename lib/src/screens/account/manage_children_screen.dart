@@ -43,7 +43,7 @@ class ManageChildrenScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Pilih anak aktif untuk menyesuaikan edukasi, notifikasi, dan catatan kejadian.',
+                  'Pilih anak aktif untuk menentukan data anak dan catatan kejadian yang sedang ditampilkan.',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: AppColors.textSecondary,
                     height: 1.5,
@@ -141,9 +141,9 @@ class _ChildCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   childProfile.name,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               if (isActive)
@@ -169,9 +169,9 @@ class _ChildCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             '${childProfile.gender} • ${childProfile.birthDate}',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: AppColors.textSecondary,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 14),
           Row(
@@ -347,10 +347,8 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
                 isRequired: true,
                 prefixIcon: const Icon(Icons.cake_outlined),
                 suffixIcon: const Icon(Icons.calendar_today_outlined),
-                validator: (value) => FormValidators.requiredField(
-                  value,
-                  label: 'Tanggal lahir',
-                ),
+                validator: (value) =>
+                    FormValidators.requiredField(value, label: 'Tanggal lahir'),
               ),
               const SizedBox(height: 16),
               _GenderField(
@@ -375,7 +373,9 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
               ),
               const SizedBox(height: 20),
               AppPrimaryButton(
-                label: widget.child == null ? 'Simpan Data Anak' : 'Perbarui Data Anak',
+                label: widget.child == null
+                    ? 'Simpan Data Anak'
+                    : 'Perbarui Data Anak',
                 loadingLabel: 'Menyimpan data anak...',
                 isLoading: _isSubmitting,
                 onPressed: _submit,
@@ -389,10 +389,7 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
 }
 
 class _GenderField extends StatelessWidget {
-  const _GenderField({
-    required this.value,
-    required this.onChanged,
-  });
+  const _GenderField({required this.value, required this.onChanged});
 
   final String value;
   final ValueChanged<String?> onChanged;
@@ -430,9 +427,7 @@ class _GenderField extends StatelessWidget {
           validator: (value) => (value == null || value.trim().isEmpty)
               ? 'Jenis kelamin wajib dipilih.'
               : null,
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.wc_rounded),
-          ),
+          decoration: const InputDecoration(prefixIcon: Icon(Icons.wc_rounded)),
         ),
       ],
     );

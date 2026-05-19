@@ -30,9 +30,7 @@ class AdminNotificationsScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         children: [
-          _ReminderHeader(
-            onAction: () => _showReminderForm(context),
-          ),
+          _ReminderHeader(onAction: () => _showReminderForm(context)),
           const SizedBox(height: 18),
           Text(
             'Daftar Pesan (${reminders.length})',
@@ -69,7 +67,9 @@ class AdminNotificationsScreen extends StatelessWidget {
     if (saved == true && context.mounted) {
       AppFeedback.success(
         context,
-        item == null ? 'Pesan berhasil ditambahkan.' : 'Pesan berhasil diperbarui.',
+        item == null
+            ? 'Pesan berhasil ditambahkan.'
+            : 'Pesan berhasil diperbarui.',
       );
     }
   }
@@ -115,9 +115,9 @@ class _ReminderHeader extends StatelessWidget {
                   children: [
                     Text(
                       'Pesan yang tampil ke pasien',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -172,6 +172,7 @@ class _ReminderAdminCard extends StatelessWidget {
                   icon: Icons.edit_outlined,
                   foregroundColor: AppColors.adminPrimary,
                   borderColor: AppColors.adminAccent.withValues(alpha: 0.55),
+                  verticalPadding: 14,
                   onPressed: onEdit,
                 ),
               ),
@@ -182,6 +183,7 @@ class _ReminderAdminCard extends StatelessWidget {
                   icon: Icons.delete_outline_rounded,
                   foregroundColor: AppColors.danger,
                   borderColor: AppColors.danger.withValues(alpha: 0.25),
+                  verticalPadding: 14,
                   onPressed: onDelete,
                 ),
               ),
@@ -207,8 +209,7 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _timeController = TextEditingController();
-  String _statusLabel = 'Info';
-  String _iconKey = AppIconCatalog.reminderOptions.first.key;
+  String _typeKey = ReminderTypeCatalog.tip;
   bool _isSubmitting = false;
 
   @override
@@ -221,8 +222,7 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
     _titleController.text = item.title;
     _descriptionController.text = item.description;
     _timeController.text = item.timeLabel;
-    _statusLabel = item.statusLabel;
-    _iconKey = item.iconKey;
+    _typeKey = item.typeKey;
   }
 
   @override
@@ -271,18 +271,44 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
 
     final content = AppContentScope.of(context);
     final reminder = ReminderItem(
-      id: widget.item?.id ?? 'reminder-${DateTime.now().microsecondsSinceEpoch}',
+      id:
+          widget.item?.id ??
+          'reminder-${DateTime.now().microsecondsSinceEpoch}',
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim(),
-      timeLabel: _timeController.text.trim(),
-      statusLabel: _statusLabel,
-      iconKey: _iconKey,
+      timeLabel: _effectiveDetailLabel,
+      typeKey: _typeKey,
     );
     await content.upsertReminder(reminder);
     if (!mounted) {
       return;
     }
     Navigator.pop(context, true);
+  }
+
+  bool get _needsDate => _typeKey == ReminderTypeCatalog.checkup;
+  bool get _isInfoType => _typeKey == ReminderTypeCatalog.tip;
+
+  String get _effectiveDetailLabel =>
+      _isInfoType ? 'Baca sekarang' : _timeController.text.trim();
+
+  String get _detailLabel => _needsDate ? 'Tanggal pengingat' : 'Jam pengingat';
+
+  String get _detailHint =>
+      _needsDate ? 'Pilih tanggal kontrol' : 'Pilih jam pengingat';
+
+  void _onTypeChanged(String value) {
+    if (_typeKey == value) {
+      return;
+    }
+    setState(() {
+      _typeKey = value;
+      if (_isInfoType) {
+        _timeController.text = 'Baca sekarang';
+      } else {
+        _timeController.clear();
+      }
+    });
   }
 
   @override
@@ -312,8 +338,7 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
                 hintText: 'Masukkan judul',
                 controller: _titleController,
                 isRequired: true,
-                validator: (value) =>
-                    (value == null || value.trim().isEmpty)
+                validator: (value) => (value == null || value.trim().isEmpty)
                     ? 'Judul pesan wajib diisi.'
                     : null,
               ),
@@ -324,49 +349,20 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
                 controller: _descriptionController,
                 maxLines: 3,
                 isRequired: true,
-                validator: (value) =>
-                    (value == null || value.trim().isEmpty)
+                validator: (value) => (value == null || value.trim().isEmpty)
                     ? 'Isi singkat wajib diisi.'
                     : null,
               ),
               const SizedBox(height: 14),
-              AppTextField(
-                label: 'Label waktu atau aksi',
-                hintText: 'Jam 10:00 / Baca sekarang',
-                controller: _timeController,
-                isRequired: true,
-                validator: (value) =>
-                    (value == null || value.trim().isEmpty)
-                    ? 'Label waktu atau aksi wajib diisi.'
-                    : null,
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  _QuickPickerButton(
-                    label: 'Pilih tanggal',
-                    icon: Icons.calendar_today_outlined,
-                    onPressed: _pickDateLabel,
-                  ),
-                  _QuickPickerButton(
-                    label: 'Pilih jam',
-                    icon: Icons.access_time_rounded,
-                    onPressed: _pickTimeLabel,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
               AppDropdownField<String>(
-                label: 'Status pesan',
+                label: 'Jenis pesan',
                 isRequired: true,
-                value: _statusLabel,
-                items: const ['Sudah', 'Belum', 'Info']
+                value: _typeKey,
+                items: ReminderTypeCatalog.values
                     .map(
-                      (status) => DropdownItem<String>(
-                        value: status,
-                        child: Text(status),
+                      (type) => DropdownItem<String>(
+                        value: type,
+                        child: Text(_typeLabel(type)),
                       ),
                     )
                     .toList(),
@@ -374,45 +370,50 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
                   if (value == null) {
                     return;
                   }
-                  setState(() {
-                    _statusLabel = value;
-                  });
+                  _onTypeChanged(value);
                 },
                 validator: (value) => value == null || value.isEmpty
-                    ? 'Status pesan wajib dipilih.'
+                    ? 'Jenis pesan wajib dipilih.'
                     : null,
               ),
               const SizedBox(height: 14),
-              AppDropdownField<String>(
-                label: 'Ikon pesan',
-                isRequired: true,
-                value: _iconKey,
-                items: AppIconCatalog.reminderOptions
-                    .map(
-                      (option) => DropdownItem<String>(
-                        value: option.key,
-                        child: Row(
-                          children: [
-                            Icon(option.icon, color: AppColors.adminPrimary),
-                            const SizedBox(width: 10),
-                            Text(option.label),
-                          ],
-                        ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value == null) {
-                    return;
-                  }
-                  setState(() {
-                    _iconKey = value;
-                  });
-                },
-                validator: (value) => value == null || value.isEmpty
-                    ? 'Ikon pesan wajib dipilih.'
-                    : null,
-              ),
+              if (_isInfoType)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF7FAFD),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Text(
+                    'Pesan jenis tips akan tampil sebagai informasi yang bisa langsung dibaca pasien.',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                      height: 1.45,
+                    ),
+                  ),
+                )
+              else ...[
+                AppTextField(
+                  label: _detailLabel,
+                  hintText: _detailHint,
+                  controller: _timeController,
+                  readOnly: true,
+                  isRequired: true,
+                  validator: (value) => (value == null || value.trim().isEmpty)
+                      ? 'Silakan pilih ${_needsDate ? 'tanggal' : 'jam'} pengingat.'
+                      : null,
+                ),
+                const SizedBox(height: 10),
+                _QuickPickerButton(
+                  label: _needsDate ? 'Pilih tanggal' : 'Pilih jam',
+                  icon: _needsDate
+                      ? Icons.calendar_today_outlined
+                      : Icons.access_time_rounded,
+                  onPressed: _needsDate ? _pickDateLabel : _pickTimeLabel,
+                ),
+              ],
               const SizedBox(height: 20),
               AppPrimaryButton(
                 label: widget.item == null ? 'Simpan Pesan' : 'Perbarui Pesan',
@@ -427,6 +428,12 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
       ),
     );
   }
+
+  String _typeLabel(String type) => switch (type) {
+    ReminderTypeCatalog.medicine => 'Pengingat obat',
+    ReminderTypeCatalog.checkup => 'Jadwal kontrol',
+    _ => 'Tips / informasi',
+  };
 }
 
 class _QuickPickerButton extends StatelessWidget {

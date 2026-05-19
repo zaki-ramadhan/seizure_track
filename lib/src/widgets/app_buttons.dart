@@ -65,8 +65,9 @@ class AppSecondaryButton extends StatelessWidget {
     this.foregroundColor = AppColors.primary,
     this.borderColor = AppColors.border,
     this.backgroundColor = AppColors.surface,
-    this.fontSize = 17,
-    this.fontWeight = FontWeight.w700,
+    this.fontSize = 16,
+    this.fontWeight = FontWeight.w600,
+    this.verticalPadding = 18,
     super.key,
   });
 
@@ -80,6 +81,7 @@ class AppSecondaryButton extends StatelessWidget {
   final Color backgroundColor;
   final double fontSize;
   final FontWeight fontWeight;
+  final double verticalPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +105,7 @@ class AppSecondaryButton extends StatelessWidget {
   ButtonStyle _secondaryStyle() {
     return OutlinedButton.styleFrom(
       foregroundColor: foregroundColor,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+      padding: EdgeInsets.symmetric(horizontal: 18, vertical: verticalPadding),
       side: BorderSide(color: borderColor),
       backgroundColor: backgroundColor,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

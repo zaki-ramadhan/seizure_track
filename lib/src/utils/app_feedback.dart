@@ -16,6 +16,7 @@ class AppFeedback {
     AppFeedbackType type = AppFeedbackType.info,
   }) {
     final overlayContext = Navigator.of(context, rootNavigator: true).context;
+    final topInset = MediaQuery.of(overlayContext).viewPadding.top;
     final scheme = _schemeFor(type);
     final textStyle = Theme.of(overlayContext).textTheme.bodyMedium?.copyWith(
       color: Colors.white,
@@ -28,10 +29,10 @@ class AppFeedback {
       icon: Icon(scheme.icon, color: Colors.white, size: 24),
       duration: const Duration(seconds: 3),
       animationDuration: const Duration(milliseconds: 260),
-      flushbarPosition: FlushbarPosition.BOTTOM,
+      flushbarPosition: FlushbarPosition.TOP,
       flushbarStyle: FlushbarStyle.FLOATING,
       isDismissible: true,
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+      margin: EdgeInsets.fromLTRB(16, topInset + 12, 16, 0),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       borderRadius: BorderRadius.circular(16),
       backgroundColor: scheme.color,

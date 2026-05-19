@@ -83,6 +83,7 @@ class AppSessionController extends ChangeNotifier {
       if (authUser == null) {
         return 'Akun gagal dibuat. Silakan coba lagi.';
       }
+      await _authService.updateDisplayName(parentName);
       final readyUser = await _authService.ensureFreshSession(authUser);
 
       final firstChild = ChildProfile(
@@ -122,12 +123,8 @@ class AppSessionController extends ChangeNotifier {
       }
       final readyUser = await _authService.ensureFreshSession(authUser);
       final profile = await _loadProfileForAuthUser(readyUser);
-      if (profile.isAdmin) {
-        await _authService.signOut();
-        return 'Akun ini terdaftar sebagai admin. Gunakan halaman masuk admin.';
-      }
       _currentUser = profile;
-      _sessionMode = SessionMode.user;
+      _sessionMode = profile.isAdmin ? SessionMode.admin : SessionMode.user;
       notifyListeners();
       return null;
     } on FirebaseAuthException catch (error) {
@@ -145,31 +142,18 @@ class AppSessionController extends ChangeNotifier {
     required String email,
     required String password,
   }) async {
-    try {
-      final credential = await _authService.signIn(email: email, password: password);
-      final authUser = credential.user;
-      if (authUser == null) {
-        return 'Login admin gagal. Akun tidak ditemukan.';
-      }
-      final readyUser = await _authService.ensureFreshSession(authUser);
-      final profile = await _loadProfileForAuthUser(readyUser);
-      if (!profile.isAdmin) {
-        await _authService.signOut();
-        return 'Akun ini bukan akun admin.';
-      }
-      _currentUser = profile;
-      _sessionMode = SessionMode.admin;
-      notifyListeners();
-      return null;
-    } on FirebaseAuthException catch (error) {
-      return _mapLoginAuthError(error, admin: true);
-    } on FirebaseException catch (error) {
-      return _mapBackendError(error, admin: true);
-    } catch (error, stackTrace) {
-      debugPrint('AppSessionController.loginAdmin failed: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      return 'Login admin gagal. Silakan coba lagi.';
+    final message = await login(email: email, password: password);
+    if (message != null) {
+      return message;
     }
+    if (!isAdmin) {
+      await _authService.signOut();
+      _currentUser = null;
+      _sessionMode = null;
+      notifyListeners();
+      return 'Akun ini bukan akun admin.';
+    }
+    return null;
   }
 
   Future<void> logout() async {
@@ -197,6 +181,7 @@ class AppSessionController extends ChangeNotifier {
     }
 
     try {
+      await _authService.updateDisplayName(parentName);
       final updated = current.copyWith(
         parentName: parentName.trim(),
         email: normalizedEmail,
@@ -314,6 +299,7 @@ class AppSessionController extends ChangeNotifier {
     }
 
     try {
+      await _authService.updateDisplayName(adminName);
       final updated = current.copyWith(
         parentName: adminName.trim(),
         email: normalizedEmail,
@@ -372,10 +358,17 @@ class AppSessionController extends ChangeNotifier {
   Future<AppUser> _resolveProfileForAuthUser(User authUser) async {
     final existing = await _userService.getUserById(authUser.uid);
     if (existing != null) {
+      final normalizedParentName = existing.parentName.trim().isNotEmpty
+          ? existing.parentName.trim()
+          : (authUser.displayName ?? '').trim();
       final normalizedEmail =
           authUser.email?.trim().toLowerCase() ?? existing.email;
-      if (normalizedEmail != existing.email) {
-        final synced = existing.copyWith(email: normalizedEmail);
+      if (normalizedEmail != existing.email ||
+          normalizedParentName != existing.parentName) {
+        final synced = existing.copyWith(
+          email: normalizedEmail,
+          parentName: normalizedParentName,
+        );
         await _userService.updateUser(synced);
         return synced;
       }

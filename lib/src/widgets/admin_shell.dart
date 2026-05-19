@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../screens/admin/admin_account_screen.dart';
 import '../screens/admin/admin_dashboard_screen.dart';
 import '../screens/admin/admin_guides_screen.dart';
-import '../screens/admin/admin_login_screen.dart';
 import '../screens/admin/admin_notifications_screen.dart';
 import '../screens/admin/admin_topics_screen.dart';
+import '../screens/auth/login_screen.dart';
 import '../state/app_session.dart';
 import '../theme/app_colors.dart';
 import '../utils/app_feedback.dart';
@@ -37,7 +37,11 @@ class AdminShell extends StatelessWidget {
         automaticallyImplyLeading: false,
         title: Text(
           title,
-          style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
         ),
         actions: [
           ...?actions,
@@ -51,7 +55,7 @@ class AdminShell extends StatelessWidget {
               AppFeedback.queueSuccess('Berhasil keluar dari panel admin.');
               Navigator.pushNamedAndRemoveUntil(
                 context,
-                AdminLoginScreen.routeName,
+                LoginScreen.routeName,
                 (route) => false,
               );
             },

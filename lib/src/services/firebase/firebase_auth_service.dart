@@ -27,6 +27,18 @@ class FirebaseAuthService {
     );
   }
 
+  Future<void> updateDisplayName(String name) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(
+        code: 'no-current-user',
+        message: 'Tidak ada pengguna yang sedang login.',
+      );
+    }
+    await user.updateDisplayName(name.trim());
+    await user.reload();
+  }
+
   Future<User> ensureFreshSession(User user) async {
     await user.getIdToken(true);
     return _auth.currentUser ?? user;

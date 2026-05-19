@@ -161,7 +161,7 @@ class _TopicCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -178,26 +178,44 @@ class _TopicCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              IconButton(
-                onPressed: onEdit,
-                icon: const Icon(Icons.edit_outlined),
-                color: AppColors.adminPrimary,
-              ),
-              IconButton(
-                onPressed: onDelete,
-                icon: const Icon(Icons.delete_outline_rounded),
-                color: AppColors.danger,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    onPressed: onEdit,
+                    icon: const Icon(Icons.edit_outlined),
+                    color: AppColors.adminPrimary,
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
+                    ),
+                    padding: EdgeInsets.zero,
+                  ),
+                  const SizedBox(width: 2),
+                  IconButton(
+                    onPressed: onDelete,
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    color: AppColors.danger,
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
+                    ),
+                    padding: EdgeInsets.zero,
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Text(
             topic.title,
             style: Theme.of(
               context,
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             topic.description,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -274,7 +292,7 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _highlightTitleController = TextEditingController();
-  final _bulletsController = TextEditingController();
+  final List<TextEditingController> _bulletControllers = [];
   bool _isSubmitting = false;
 
   @override
@@ -283,13 +301,17 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
     final topic = widget.topic;
     if (topic == null) {
       _tabLabelController.text = 'Pengertian';
+      _bulletControllers.add(TextEditingController());
       return;
     }
     _tabLabelController.text = topic.tabLabel;
     _titleController.text = topic.title;
     _descriptionController.text = topic.description;
     _highlightTitleController.text = topic.highlightTitle;
-    _bulletsController.text = topic.bullets.join('\n');
+    final bullets = topic.bullets.isEmpty ? [''] : topic.bullets;
+    for (final bullet in bullets) {
+      _bulletControllers.add(TextEditingController(text: bullet));
+    }
   }
 
   @override
@@ -298,8 +320,27 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
     _titleController.dispose();
     _descriptionController.dispose();
     _highlightTitleController.dispose();
-    _bulletsController.dispose();
+    for (final controller in _bulletControllers) {
+      controller.dispose();
+    }
     super.dispose();
+  }
+
+  void _addBulletField() {
+    setState(() {
+      _bulletControllers.add(TextEditingController());
+    });
+  }
+
+  void _removeBulletField(int index) {
+    if (_bulletControllers.length <= 1) {
+      _bulletControllers[index].clear();
+      setState(() {});
+      return;
+    }
+    final controller = _bulletControllers.removeAt(index);
+    controller.dispose();
+    setState(() {});
   }
 
   Future<void> _submit() async {
@@ -312,11 +353,11 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
     });
 
     final content = AppContentScope.of(context);
-    final bullets = _bulletsController.text
-        .split('\n')
+    final bullets = _bulletControllers
+        .map((controller) => controller.text)
         .map((item) => item.trim())
         .where((item) => item.isNotEmpty)
-        .toList();
+        .toList(growable: false);
 
     final topic = EducationTopic(
       id: widget.topic?.id ?? 'topic-${DateTime.now().microsecondsSinceEpoch}',
@@ -401,23 +442,104 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
                     : null,
               ),
               const SizedBox(height: 14),
-              AppTextField(
-                label: 'Poin-poin penting',
-                hintText: 'Satu poin per baris',
-                controller: _bulletsController,
-                maxLines: 5,
-                isRequired: true,
-                validator: (value) {
-                  final bullets = (value ?? '')
-                      .split('\n')
-                      .map((item) => item.trim())
-                      .where((item) => item.isNotEmpty)
-                      .toList();
-                  if (bullets.isEmpty) {
-                    return 'Minimal satu poin wajib diisi.';
-                  }
-                  return null;
-                },
+              Row(
+                children: [
+                  Expanded(
+                    child: RichText(
+                      text: TextSpan(
+                        text: 'Poin-poin penting',
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                        children: [
+                          TextSpan(
+                            text: ' *',
+                            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                              color: Colors.red,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: _addBulletField,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('Tambah poin'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ...List.generate(_bulletControllers.length, (index) {
+                final controller = _bulletControllers[index];
+                return Padding(
+                  padding: EdgeInsets.only(
+                    bottom: index == _bulletControllers.length - 1 ? 0 : 12,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 20),
+                        child: Icon(
+                          Icons.circle,
+                          size: 8,
+                          color: AppColors.adminPrimaryDark.withValues(alpha: 0.8),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: AppTextField(
+                          label: index == 0 ? 'Poin ke-1' : 'Poin ke-${index + 1}',
+                          hintText: 'Tuliskan satu poin penting',
+                          controller: controller,
+                          isRequired: index == 0,
+                          validator: (value) {
+                            final trimmed = (value ?? '').trim();
+                            if (index == 0 && trimmed.isEmpty) {
+                              return 'Minimal satu poin wajib diisi.';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 28),
+                        child: IconButton(
+                          onPressed: () => _removeBulletField(index),
+                          icon: const Icon(Icons.remove_circle_outline_rounded),
+                          color: AppColors.danger,
+                          tooltip: 'Hapus poin',
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 36,
+                            minHeight: 36,
+                          ),
+                          padding: EdgeInsets.zero,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+              const SizedBox(height: 20),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceMuted,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  'Setiap poin akan tampil sebagai daftar bullet terpisah di halaman pasien.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
               ),
               const SizedBox(height: 20),
               AppPrimaryButton(

@@ -269,14 +269,14 @@ class ReminderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = switch (item.statusLabel) {
-      'Sudah' => AppColors.success,
-      'Belum' => AppColors.warning,
+    final color = switch (item.typeKey) {
+      ReminderTypeCatalog.medicine => AppColors.success,
+      ReminderTypeCatalog.checkup => AppColors.warning,
       _ => AppColors.primary,
     };
-    final background = switch (item.statusLabel) {
-      'Sudah' => const Color(0xFFF2FAFD),
-      'Belum' => const Color(0xFFFFF7F0),
+    final background = switch (item.typeKey) {
+      ReminderTypeCatalog.medicine => const Color(0xFFF2FAFD),
+      ReminderTypeCatalog.checkup => const Color(0xFFFFF7F0),
       _ => const Color(0xFFF2FAFD),
     };
 
@@ -324,7 +324,7 @@ class ReminderTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          StatusChip(label: item.statusLabel, color: color),
+          StatusChip(label: item.chipLabel, color: color),
         ],
       ),
     );

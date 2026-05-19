@@ -136,34 +136,40 @@ class ReminderItem {
     required this.title,
     required this.description,
     required this.timeLabel,
-    required this.statusLabel,
-    required this.iconKey,
+    required this.typeKey,
   });
 
   final String id;
   final String title;
   final String description;
   final String timeLabel;
-  final String statusLabel;
-  final String iconKey;
+  final String typeKey;
 
-  IconData get icon => AppIconCatalog.iconFor(iconKey);
+  IconData get icon => switch (typeKey) {
+    ReminderTypeCatalog.medicine => Icons.medication_liquid_outlined,
+    ReminderTypeCatalog.checkup => Icons.calendar_month_outlined,
+    _ => Icons.water_drop_outlined,
+  };
+
+  String get chipLabel => switch (typeKey) {
+    ReminderTypeCatalog.medicine => 'Obat',
+    ReminderTypeCatalog.checkup => 'Kontrol',
+    _ => 'Tips',
+  };
 
   ReminderItem copyWith({
     String? id,
     String? title,
     String? description,
     String? timeLabel,
-    String? statusLabel,
-    String? iconKey,
+    String? typeKey,
   }) {
     return ReminderItem(
       id: id ?? this.id,
       title: title ?? this.title,
       description: description ?? this.description,
       timeLabel: timeLabel ?? this.timeLabel,
-      statusLabel: statusLabel ?? this.statusLabel,
-      iconKey: iconKey ?? this.iconKey,
+      typeKey: typeKey ?? this.typeKey,
     );
   }
 
@@ -173,20 +179,51 @@ class ReminderItem {
       'title': title,
       'description': description,
       'timeLabel': timeLabel,
-      'statusLabel': statusLabel,
-      'iconKey': iconKey,
+      'typeKey': typeKey,
     };
   }
 
   factory ReminderItem.fromJson(Map<String, dynamic> json) {
+    final legacyStatus = json['statusLabel'] as String? ?? '';
+    final legacyIcon = json['iconKey'] as String? ?? '';
     return ReminderItem(
       id: json['id'] as String? ?? '',
       title: json['title'] as String? ?? '',
       description: json['description'] as String? ?? '',
       timeLabel: json['timeLabel'] as String? ?? '',
-      statusLabel: json['statusLabel'] as String? ?? 'Info',
-      iconKey: json['iconKey'] as String? ?? 'reminder_info',
+      typeKey:
+          json['typeKey'] as String? ??
+          ReminderTypeCatalog.infer(
+            statusLabel: legacyStatus,
+            iconKey: legacyIcon,
+          ),
     );
+  }
+}
+
+class ReminderTypeCatalog {
+  const ReminderTypeCatalog._();
+
+  static const medicine = 'medicine';
+  static const checkup = 'checkup';
+  static const tip = 'tip';
+
+  static const values = <String>[medicine, checkup, tip];
+
+  static String infer({
+    required String statusLabel,
+    required String iconKey,
+  }) {
+    if (iconKey == 'reminder_medicine') {
+      return medicine;
+    }
+    if (iconKey == 'reminder_doctor') {
+      return checkup;
+    }
+    if (statusLabel == 'Sudah' || statusLabel == 'Belum') {
+      return statusLabel == 'Sudah' ? medicine : checkup;
+    }
+    return tip;
   }
 }
 
@@ -284,24 +321,21 @@ class AppContentDefaults {
       title: 'Obat Penurun Panas',
       description: 'Paracetamol sesuai arahan dokter.',
       timeLabel: 'Jam 10:00',
-      statusLabel: 'Sudah',
-      iconKey: 'reminder_medicine',
+      typeKey: ReminderTypeCatalog.medicine,
     ),
     ReminderItem(
       id: 'reminder-doctor',
       title: 'Kontrol ke Dokter',
       description: 'Jadwal kontrol rutin untuk evaluasi kejang demam anak.',
       timeLabel: '15 Mei 2026',
-      statusLabel: 'Belum',
-      iconKey: 'reminder_doctor',
+      typeKey: ReminderTypeCatalog.checkup,
     ),
     ReminderItem(
       id: 'reminder-tip',
       title: 'Tips Harian',
       description: 'Simpan catatan suhu tubuh dan durasi kejadian bila kejang muncul kembali.',
       timeLabel: 'Baca sekarang',
-      statusLabel: 'Info',
-      iconKey: 'reminder_info',
+      typeKey: ReminderTypeCatalog.tip,
     ),
   ];
 }

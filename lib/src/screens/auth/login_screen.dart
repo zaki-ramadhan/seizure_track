@@ -7,6 +7,7 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/app_text_fields.dart';
 import '../../widgets/content_cards.dart';
+import '../admin/admin_dashboard_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import 'register_screen.dart';
 import 'welcome_screen.dart';
@@ -62,8 +63,14 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    AppFeedback.queueSuccess('Berhasil masuk.');
-    Navigator.pushReplacementNamed(context, DashboardScreen.routeName);
+    final targetRoute = session.isAdmin
+        ? AdminDashboardScreen.routeName
+        : DashboardScreen.routeName;
+    final successMessage = session.isAdmin
+        ? 'Berhasil masuk ke panel admin.'
+        : 'Berhasil masuk.';
+    AppFeedback.queueSuccess(successMessage);
+    Navigator.pushReplacementNamed(context, targetRoute);
   }
 
   @override
