@@ -371,7 +371,7 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
                 textInputAction: TextInputAction.next,
                 prefixIcon: const Icon(Icons.healing_outlined),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               AppPrimaryButton(
                 label: widget.child == null
                     ? 'Simpan Data Anak'

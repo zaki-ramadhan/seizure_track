@@ -8,6 +8,7 @@ import '../screens/admin/admin_topics_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../state/app_session.dart';
 import '../theme/app_colors.dart';
+import '../utils/app_dialogs.dart';
 import '../utils/app_feedback.dart';
 
 enum AdminBottomTab { dashboard, topics, guides, notifications, account }
@@ -48,7 +49,29 @@ class AdminShell extends StatelessWidget {
           IconButton(
             tooltip: 'Keluar admin',
             onPressed: () async {
-              await session.logout();
+              final confirmed = await AppDialogs.confirm(
+                context,
+                title: 'Keluar dari panel admin?',
+                message:
+                    'Sesi admin akan diakhiri dan Anda akan kembali ke halaman login.',
+                confirmText: 'Keluar',
+                cancelText: 'Batal',
+              );
+              if (confirmed != true || !context.mounted) {
+                return;
+              }
+              try {
+                await session.logout();
+              } catch (_) {
+                if (!context.mounted) {
+                  return;
+                }
+                AppFeedback.error(
+                  context,
+                  'Gagal keluar dari panel admin. Silakan coba lagi.',
+                );
+                return;
+              }
               if (!context.mounted) {
                 return;
               }
@@ -75,11 +98,15 @@ class AdminShell extends StatelessWidget {
               selectedFontSize: 12,
               unselectedFontSize: 12,
               selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w800),
-              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
+              unselectedLabelStyle: const TextStyle(
+                fontWeight: FontWeight.w600,
+              ),
               onTap: (index) => _onTap(context, AdminBottomTab.values[index]),
               items: [
                 BottomNavigationBarItem(
-                  icon: _InactiveNavIcon(icon: Icons.dashboard_customize_outlined),
+                  icon: _InactiveNavIcon(
+                    icon: Icons.dashboard_customize_outlined,
+                  ),
                   activeIcon: _ActiveNavIcon(
                     icon: Icons.dashboard_customize_rounded,
                     color: AppColors.adminPrimaryDark,

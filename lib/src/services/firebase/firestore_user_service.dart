@@ -19,13 +19,17 @@ class FirestoreUserService {
 
   Future<AppUser?> getUserById(String uid) async {
     try {
-      final snapshot = await _users.doc(uid).get(const GetOptions(source: Source.server));
+      final snapshot = await _users
+          .doc(uid)
+          .get(const GetOptions(source: Source.server));
       if (!snapshot.exists) {
         return null;
       }
       return AppUser.fromJson(snapshot.data()!);
     } on FirebaseException catch (error, stackTrace) {
-      debugPrint('FirestoreUserService.getUserById failed for $uid: ${error.code} ${error.message}');
+      debugPrint(
+        'FirestoreUserService.getUserById failed for $uid: ${error.code} ${error.message}',
+      );
       debugPrintStack(stackTrace: stackTrace);
       return _getUserByIdViaRest(uid);
     }
@@ -40,6 +44,13 @@ class FirestoreUserService {
       return null;
     }
     return AppUser.fromJson(query.docs.first.data());
+  }
+
+  Future<List<AppUser>> getAllUsers() async {
+    final query = await _users.get();
+    return query.docs
+        .map((doc) => AppUser.fromJson(doc.data()))
+        .toList(growable: false);
   }
 
   Future<AppUser> saveUser(AppUser user) async {
@@ -74,31 +85,35 @@ class FirestoreUserService {
       );
       debugPrintStack(stackTrace: stackTrace);
     }
-    final user = (existing ?? AppUser(
-          uid: authUser.uid,
-          role: role,
-          parentName: parentName.trim(),
-          email: authUser.email?.trim().toLowerCase() ?? '',
-          phone: phone.trim(),
-          address: address.trim(),
-          childProfiles: childProfiles,
-          activeChildId: activeChildId,
-        ))
-        .copyWith(
-          role: role,
-          parentName: parentName.trim().isEmpty
-              ? existing?.parentName ?? ''
-              : parentName.trim(),
-          email: authUser.email?.trim().toLowerCase() ?? '',
-          phone: phone.trim().isEmpty ? existing?.phone ?? '' : phone.trim(),
-          address: address.trim().isEmpty
-              ? existing?.address ?? ''
-              : address.trim(),
-          childProfiles: childProfiles.isEmpty
-              ? existing?.childProfiles ?? const []
-              : childProfiles,
-          activeChildId: activeChildId ?? existing?.activeChildId,
-        );
+    final user =
+        (existing ??
+                AppUser(
+                  uid: authUser.uid,
+                  role: role,
+                  parentName: parentName.trim(),
+                  email: authUser.email?.trim().toLowerCase() ?? '',
+                  phone: phone.trim(),
+                  address: address.trim(),
+                  childProfiles: childProfiles,
+                  activeChildId: activeChildId,
+                ))
+            .copyWith(
+              role: role,
+              parentName: parentName.trim().isEmpty
+                  ? existing?.parentName ?? ''
+                  : parentName.trim(),
+              email: authUser.email?.trim().toLowerCase() ?? '',
+              phone: phone.trim().isEmpty
+                  ? existing?.phone ?? ''
+                  : phone.trim(),
+              address: address.trim().isEmpty
+                  ? existing?.address ?? ''
+                  : address.trim(),
+              childProfiles: childProfiles.isEmpty
+                  ? existing?.childProfiles ?? const []
+                  : childProfiles,
+              activeChildId: activeChildId ?? existing?.activeChildId,
+            );
 
     try {
       await _users.doc(user.uid).set(user.toJson(), SetOptions(merge: true));
@@ -181,11 +196,7 @@ class FirestoreUserService {
       final request = await client.patchUrl(_documentUri(user.uid));
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-      request.write(
-        jsonEncode({
-          'fields': _encodeFirestoreMap(user.toJson()),
-        }),
-      );
+      request.write(jsonEncode({'fields': _encodeFirestoreMap(user.toJson())}));
       final response = await request.close();
       final body = await utf8.decoder.bind(response).join();
       if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -215,7 +226,9 @@ class FirestoreUserService {
   }
 
   static Map<String, dynamic> _encodeFirestoreMap(Map<String, dynamic> data) {
-    return data.map((key, value) => MapEntry(key, _encodeFirestoreValue(value)));
+    return data.map(
+      (key, value) => MapEntry(key, _encodeFirestoreValue(value)),
+    );
   }
 
   static Map<String, dynamic> _encodeFirestoreValue(Object? value) {
@@ -236,16 +249,12 @@ class FirestoreUserService {
     }
     if (value is List) {
       return {
-        'arrayValue': {
-          'values': value.map(_encodeFirestoreValue).toList(),
-        },
+        'arrayValue': {'values': value.map(_encodeFirestoreValue).toList()},
       };
     }
     if (value is Map<String, dynamic>) {
       return {
-        'mapValue': {
-          'fields': _encodeFirestoreMap(value),
-        },
+        'mapValue': {'fields': _encodeFirestoreMap(value)},
       };
     }
     return {'stringValue': value.toString()};
@@ -253,7 +262,8 @@ class FirestoreUserService {
 
   static Map<String, dynamic> _decodeFirestoreMap(Map<String, dynamic> fields) {
     return fields.map(
-      (key, value) => MapEntry(key, _decodeFirestoreValue(value as Map<String, dynamic>)),
+      (key, value) =>
+          MapEntry(key, _decodeFirestoreValue(value as Map<String, dynamic>)),
     );
   }
 
@@ -275,17 +285,21 @@ class FirestoreUserService {
     }
     if (value.containsKey('arrayValue')) {
       final rawValues =
-          (value['arrayValue'] as Map<String, dynamic>)['values'] as List<dynamic>?;
+          (value['arrayValue'] as Map<String, dynamic>)['values']
+              as List<dynamic>?;
       return rawValues == null
           ? <dynamic>[]
           : rawValues
-                .map((item) => _decodeFirestoreValue(item as Map<String, dynamic>))
+                .map(
+                  (item) => _decodeFirestoreValue(item as Map<String, dynamic>),
+                )
                 .toList(growable: false);
     }
     if (value.containsKey('mapValue')) {
       final fields =
-          (value['mapValue'] as Map<String, dynamic>)['fields'] as Map<String, dynamic>? ??
-              const {};
+          (value['mapValue'] as Map<String, dynamic>)['fields']
+              as Map<String, dynamic>? ??
+          const {};
       return _decodeFirestoreMap(fields);
     }
     return null;

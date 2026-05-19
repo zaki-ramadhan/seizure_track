@@ -8,6 +8,18 @@ import '../services/local_cache_service.dart';
 
 enum SessionMode { user, admin }
 
+class AdminOverviewStats {
+  const AdminOverviewStats({
+    required this.totalUsers,
+    required this.totalAdmins,
+    required this.totalChildren,
+  });
+
+  final int totalUsers;
+  final int totalAdmins;
+  final int totalChildren;
+}
+
 class AppSessionController extends ChangeNotifier {
   AppSessionController(
     this._authService,
@@ -35,7 +47,8 @@ class AppSessionController extends ChangeNotifier {
   String get email => _currentUser?.email ?? 'orangtua@mail.com';
   String get phone => _currentUser?.phone ?? '08xx-xxxx-xxxx';
   String get address => _currentUser?.address ?? 'Bandung, Jawa Barat';
-  List<ChildProfile> get childProfiles => _currentUser?.childProfiles ?? const [];
+  List<ChildProfile> get childProfiles =>
+      _currentUser?.childProfiles ?? const [];
   ChildProfile? get activeChild => _currentUser?.activeChild;
   String? get activeChildId => activeChild?.id;
   String get childName => activeChild?.name ?? 'Belum ada anak aktif';
@@ -53,7 +66,9 @@ class AppSessionController extends ChangeNotifier {
       } else {
         final readyUser = await _authService.ensureFreshSession(authUser);
         _currentUser = await _loadProfileForAuthUser(readyUser);
-        _sessionMode = _currentUser!.isAdmin ? SessionMode.admin : SessionMode.user;
+        _sessionMode = _currentUser!.isAdmin
+            ? SessionMode.admin
+            : SessionMode.user;
       }
     } catch (error, stackTrace) {
       debugPrint('AppSessionController.load failed: $error');
@@ -114,9 +129,15 @@ class AppSessionController extends ChangeNotifier {
     }
   }
 
-  Future<String?> login({required String email, required String password}) async {
+  Future<String?> login({
+    required String email,
+    required String password,
+  }) async {
     try {
-      final credential = await _authService.signIn(email: email, password: password);
+      final credential = await _authService.signIn(
+        email: email,
+        password: password,
+      );
       final authUser = credential.user;
       if (authUser == null) {
         return 'Login gagal. Akun tidak ditemukan.';
@@ -277,7 +298,8 @@ class AppSessionController extends ChangeNotifier {
 
   Future<void> selectActiveChild(String childId) async {
     final current = _currentUser;
-    if (current == null || !current.childProfiles.any((item) => item.id == childId)) {
+    if (current == null ||
+        !current.childProfiles.any((item) => item.id == childId)) {
       return;
     }
     final updated = current.copyWith(activeChildId: childId);
@@ -335,6 +357,28 @@ class AppSessionController extends ChangeNotifier {
     }
   }
 
+  Future<AdminOverviewStats> loadAdminOverviewStats() async {
+    final users = await _userService.getAllUsers();
+    var totalUsers = 0;
+    var totalAdmins = 0;
+    var totalChildren = 0;
+
+    for (final user in users) {
+      if (user.isAdmin) {
+        totalAdmins += 1;
+        continue;
+      }
+      totalUsers += 1;
+      totalChildren += user.childProfiles.length;
+    }
+
+    return AdminOverviewStats(
+      totalUsers: totalUsers,
+      totalAdmins: totalAdmins,
+      totalChildren: totalChildren,
+    );
+  }
+
   Future<void> _persistCurrentUser(AppUser user) async {
     await _userService.updateUser(user);
     _currentUser = user;
@@ -384,7 +428,10 @@ class AppSessionController extends ChangeNotifier {
     );
   }
 
-  String _mapAuthError(FirebaseAuthException error, {bool registerFlow = false}) {
+  String _mapAuthError(
+    FirebaseAuthException error, {
+    bool registerFlow = false,
+  }) {
     switch (error.code) {
       case 'email-already-in-use':
         return 'Email sudah terdaftar. Silakan masuk atau gunakan email lain.';
@@ -403,10 +450,7 @@ class AppSessionController extends ChangeNotifier {
     }
   }
 
-  String _mapLoginAuthError(
-    FirebaseAuthException error, {
-    bool admin = false,
-  }) {
+  String _mapLoginAuthError(FirebaseAuthException error, {bool admin = false}) {
     switch (error.code) {
       case 'invalid-email':
         return 'Format email tidak valid.';

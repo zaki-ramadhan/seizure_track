@@ -17,6 +17,7 @@ class AppTextField extends StatefulWidget {
     this.readOnly = false,
     this.isRequired = false,
     this.onTap,
+    this.onChanged,
     super.key,
   });
 
@@ -33,6 +34,7 @@ class AppTextField extends StatefulWidget {
   final bool readOnly;
   final bool isRequired;
   final VoidCallback? onTap;
+  final ValueChanged<String>? onChanged;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -110,6 +112,7 @@ class _AppTextFieldState extends State<AppTextField> {
           textInputAction: widget.textInputAction,
           readOnly: widget.readOnly,
           onTap: widget.onTap,
+          onChanged: widget.onChanged,
           style: Theme.of(
             context,
           ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
@@ -125,7 +128,10 @@ class _AppTextFieldState extends State<AppTextField> {
               showClearButton: hasClearButton,
               showVisibilityToggle: widget.obscureText,
               isObscured: _isObscured,
-              onClear: () => widget.controller?.clear(),
+              onClear: () {
+                widget.controller?.clear();
+                widget.onChanged?.call('');
+              },
               onToggleVisibility: () {
                 setState(() {
                   _isObscured = !_isObscured;
@@ -178,7 +184,9 @@ class _SuffixActions extends StatelessWidget {
     if (showVisibilityToggle) {
       children.add(
         _ActionIconButton(
-          icon: isObscured ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+          icon: isObscured
+              ? Icons.visibility_off_outlined
+              : Icons.visibility_outlined,
           tooltip: isObscured ? 'Tampilkan password' : 'Sembunyikan password',
           onPressed: onToggleVisibility,
         ),

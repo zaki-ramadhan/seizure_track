@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/app_content.dart';
@@ -10,15 +12,60 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_text_fields.dart';
 import '../../widgets/content_cards.dart';
 
-class AdminTopicsScreen extends StatelessWidget {
+class AdminTopicsScreen extends StatefulWidget {
   const AdminTopicsScreen({super.key});
 
   static const routeName = '/admin/topics';
 
   @override
+  State<AdminTopicsScreen> createState() => _AdminTopicsScreenState();
+}
+
+class _AdminTopicsScreenState extends State<AdminTopicsScreen> {
+  final _searchController = TextEditingController();
+  Timer? _searchDebounce;
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _handleSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) {
+        return;
+      }
+      final normalized = value.trim().toLowerCase();
+      if (_searchQuery == normalized) {
+        return;
+      }
+      setState(() {
+        _searchQuery = normalized;
+      });
+    });
+  }
+
+  bool _matchesTopic(EducationTopic topic) {
+    if (_searchQuery.isEmpty) {
+      return true;
+    }
+
+    final haystacks = <String>[topic.tabLabel, topic.title];
+    return haystacks.any((item) => item.toLowerCase().contains(_searchQuery));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final content = AppContentScope.of(context);
     final topics = content.primaryEducationTopics;
+    final filteredTopics = topics.where(_matchesTopic).toList(growable: false);
+    final titleCount = _searchQuery.isEmpty
+        ? '${topics.length}'
+        : '${filteredTopics.length} dari ${topics.length}';
 
     return AdminShell(
       title: 'Materi Edukasi',
@@ -26,33 +73,49 @@ class AdminTopicsScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         children: [
-          _TopicsHeader(
-            onAction: () => _showTopicForm(context),
+          _TopicsHeader(onAction: () => _showTopicForm(context)),
+          const SizedBox(height: 18),
+          AppTextField(
+            label: 'Cari materi',
+            hintText: 'Cari nama tab atau judul materi',
+            controller: _searchController,
+            prefixIcon: const Icon(Icons.search_rounded),
+            textInputAction: TextInputAction.search,
+            onChanged: _handleSearchChanged,
           ),
           const SizedBox(height: 18),
           Text(
-            'Daftar Materi (${topics.length})',
+            'Daftar Materi ($titleCount)',
             style: Theme.of(
               context,
             ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 12),
-          ...topics.map(
-            (topic) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _TopicCard(
-                topic: topic,
-                onEdit: () => _showTopicForm(context, topic: topic),
-                onDelete: () => _confirmDelete(context, topic),
+          if (filteredTopics.isEmpty)
+            const _SearchResultEmptyState(
+              title: 'Materi tidak ditemukan',
+              description: 'Coba nama tab atau judul lain.',
+            )
+          else
+            ...filteredTopics.map(
+              (topic) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _TopicCard(
+                  topic: topic,
+                  onEdit: () => _showTopicForm(context, topic: topic),
+                  onDelete: () => _confirmDelete(context, topic),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
   }
 
-  Future<void> _confirmDelete(BuildContext context, EducationTopic topic) async {
+  Future<void> _confirmDelete(
+    BuildContext context,
+    EducationTopic topic,
+  ) async {
     final content = AppContentScope.of(context);
     final confirmed = await AppDialogs.confirm(
       context,
@@ -86,16 +149,59 @@ class AdminTopicsScreen extends StatelessWidget {
     if (saved == true && context.mounted) {
       AppFeedback.success(
         context,
-        topic == null ? 'Materi berhasil ditambahkan.' : 'Materi berhasil diperbarui.',
+        topic == null
+            ? 'Materi berhasil ditambahkan.'
+            : 'Materi berhasil diperbarui.',
       );
     }
   }
 }
 
-class _TopicsHeader extends StatelessWidget {
-  const _TopicsHeader({
-    required this.onAction,
+class _SearchResultEmptyState extends StatelessWidget {
+  const _SearchResultEmptyState({
+    required this.title,
+    required this.description,
   });
+
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(
+      child: Column(
+        children: [
+          Image.asset(
+            'assets/img/empty-state-ui.png',
+            width: 170,
+            height: 170,
+            fit: BoxFit.contain,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            description,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+              height: 1.45,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TopicsHeader extends StatelessWidget {
+  const _TopicsHeader({required this.onAction});
 
   final VoidCallback onAction;
 
@@ -113,9 +219,9 @@ class _TopicsHeader extends StatelessWidget {
                   children: [
                     Text(
                       'Isi bacaan untuk pasien',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -164,7 +270,10 @@ class _TopicCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.adminPrimaryDark.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(999),
@@ -241,33 +350,35 @@ class _TopicCard extends StatelessWidget {
                   ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 10),
-                ...topic.bullets.take(3).map(
-                  (bullet) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Padding(
-                          padding: EdgeInsets.only(top: 6),
-                          child: Icon(
-                            Icons.circle,
-                            size: 7,
-                            color: AppColors.adminPrimaryDark,
-                          ),
+                ...topic.bullets
+                    .take(3)
+                    .map(
+                      (bullet) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 6),
+                              child: Icon(
+                                Icons.circle,
+                                size: 7,
+                                color: AppColors.adminPrimaryDark,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                bullet,
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.bodyMedium?.copyWith(height: 1.4),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            bullet,
-                            style: Theme.of(
-                              context,
-                            ).textTheme.bodyMedium?.copyWith(height: 1.4),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
               ],
             ),
           ),
@@ -402,8 +513,7 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
                 hintText: 'Pengertian / Penyebab / Tanda Gejala',
                 controller: _tabLabelController,
                 isRequired: true,
-                validator: (value) =>
-                    (value == null || value.trim().isEmpty)
+                validator: (value) => (value == null || value.trim().isEmpty)
                     ? 'Nama tab wajib diisi.'
                     : null,
               ),
@@ -413,8 +523,7 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
                 hintText: 'Masukkan judul materi',
                 controller: _titleController,
                 isRequired: true,
-                validator: (value) =>
-                    (value == null || value.trim().isEmpty)
+                validator: (value) => (value == null || value.trim().isEmpty)
                     ? 'Judul materi wajib diisi.'
                     : null,
               ),
@@ -425,8 +534,7 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
                 controller: _descriptionController,
                 maxLines: 3,
                 isRequired: true,
-                validator: (value) =>
-                    (value == null || value.trim().isEmpty)
+                validator: (value) => (value == null || value.trim().isEmpty)
                     ? 'Deskripsi wajib diisi.'
                     : null,
               ),
@@ -436,8 +544,7 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
                 hintText: 'Contoh: Hal yang perlu diketahui',
                 controller: _highlightTitleController,
                 isRequired: true,
-                validator: (value) =>
-                    (value == null || value.trim().isEmpty)
+                validator: (value) => (value == null || value.trim().isEmpty)
                     ? 'Judul kotak sorotan wajib diisi.'
                     : null,
               ),
@@ -455,10 +562,11 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
                         children: [
                           TextSpan(
                             text: ' *',
-                            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                              color: Colors.red,
-                              fontWeight: FontWeight.w700,
-                            ),
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.w700,
+                                ),
                           ),
                         ],
                       ),
@@ -486,13 +594,17 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
                         child: Icon(
                           Icons.circle,
                           size: 8,
-                          color: AppColors.adminPrimaryDark.withValues(alpha: 0.8),
+                          color: AppColors.adminPrimaryDark.withValues(
+                            alpha: 0.8,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: AppTextField(
-                          label: index == 0 ? 'Poin ke-1' : 'Poin ke-${index + 1}',
+                          label: index == 0
+                              ? 'Poin ke-1'
+                              : 'Poin ke-${index + 1}',
                           hintText: 'Tuliskan satu poin penting',
                           controller: controller,
                           isRequired: index == 0,
@@ -534,16 +646,18 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  'Setiap poin akan tampil sebagai daftar bullet terpisah di halaman pasien.',
+                  'Setiap poin akan tampil sebagai daftar list terpisah.',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: AppColors.textSecondary,
                     height: 1.45,
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               AppPrimaryButton(
-                label: widget.topic == null ? 'Simpan Materi' : 'Perbarui Materi',
+                label: widget.topic == null
+                    ? 'Simpan Materi'
+                    : 'Perbarui Materi',
                 loadingLabel: 'Menyimpan materi...',
                 isLoading: _isSubmitting,
                 backgroundColor: AppColors.adminPrimary,

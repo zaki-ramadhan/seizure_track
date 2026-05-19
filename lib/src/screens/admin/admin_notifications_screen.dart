@@ -414,7 +414,7 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
                   onPressed: _needsDate ? _pickDateLabel : _pickTimeLabel,
                 ),
               ],
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               AppPrimaryButton(
                 label: widget.item == null ? 'Simpan Pesan' : 'Perbarui Pesan',
                 loadingLabel: 'Menyimpan pesan...',

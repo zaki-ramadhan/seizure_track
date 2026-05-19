@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../state/app_content_controller.dart';
+import '../../state/app_session.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/app_feedback.dart';
 import '../../widgets/admin_shell.dart';
@@ -20,6 +21,9 @@ class AdminDashboardScreen extends StatefulWidget {
 }
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+  AppSessionController? _sessionController;
+  late Future<AdminOverviewStats> _overviewFuture;
+
   @override
   void initState() {
     super.initState();
@@ -29,6 +33,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       }
       AppFeedback.showQueuedIfAny(context);
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final session = AppSessionScope.of(context);
+    if (!identical(_sessionController, session)) {
+      _sessionController = session;
+      _overviewFuture = session.loadAdminOverviewStats();
+    }
   }
 
   @override
@@ -45,7 +59,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         children: [
           const _AdminWelcomeCard(),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           AppPrimaryButton(
             label: 'Atur Materi Edukasi',
             icon: Icons.auto_stories_rounded,
@@ -59,13 +73,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           const SizedBox(height: 18),
           Text(
-            'Ringkasan Hari Ini',
+            'Ringkasan',
             style: Theme.of(
               context,
             ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 12),
           _SummaryOverviewCard(
+            overviewFuture: _overviewFuture,
             topicCount: topics.length,
             guideCount: guides.length,
             reminderCount: reminders.length,
@@ -193,92 +208,80 @@ class _AdminWelcomeCard extends StatelessWidget {
 
 class _SummaryOverviewCard extends StatelessWidget {
   const _SummaryOverviewCard({
+    required this.overviewFuture,
     required this.topicCount,
     required this.guideCount,
     required this.reminderCount,
   });
 
+  final Future<AdminOverviewStats> overviewFuture;
   final int topicCount;
   final int guideCount;
   final int reminderCount;
 
   @override
   Widget build(BuildContext context) {
-    final totalItems = topicCount + guideCount + reminderCount;
-
     return SectionCard(
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Konten aktif aplikasi',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Materi, panduan, dan pesan yang sedang tersedia untuk pengguna.',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
-                        height: 1.45,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.adminPrimary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '$totalItems',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.adminPrimaryDark,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          Text(
+            'Gambaran umum data aplikasi dan pengguna.',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+              height: 1.45,
+            ),
           ),
           const SizedBox(height: 18),
-          _SummaryMetricTile(
-            value: '$topicCount',
-            label: 'Materi edukasi',
-            icon: Icons.menu_book_rounded,
-            tint: AppColors.adminPrimary,
-          ),
-          const SizedBox(height: 12),
-          _SummaryMetricTile(
-            value: '$guideCount',
-            label: 'Langkah panduan',
-            icon: Icons.route_rounded,
-            tint: AppColors.adminAccent,
-          ),
-          const SizedBox(height: 12),
-          _SummaryMetricTile(
-            value: '$reminderCount',
-            label: 'Pesan dan pengingat',
-            icon: Icons.notifications_active_outlined,
-            tint: AppColors.warning,
+          FutureBuilder<AdminOverviewStats>(
+            future: overviewFuture,
+            builder: (context, snapshot) {
+              const emptyStats = AdminOverviewStats(
+                totalUsers: 0,
+                totalAdmins: 0,
+                totalChildren: 0,
+              );
+              final overview = snapshot.data ?? emptyStats;
+              final children = <Widget>[
+                _SummaryMetricTile(
+                  value: '${overview.totalUsers}',
+                  label: 'Pengguna terdaftar',
+                  icon: Icons.people_alt_outlined,
+                  tint: AppColors.adminPrimary,
+                ),
+                const SizedBox(height: 12),
+                _SummaryMetricTile(
+                  value: '${overview.totalChildren}',
+                  label: 'Anak terdaftar',
+                  icon: Icons.child_care_outlined,
+                  tint: AppColors.secondary,
+                ),
+                const SizedBox(height: 12),
+                _SummaryMetricTile(
+                  value: '$topicCount',
+                  label: 'Materi edukasi',
+                  icon: Icons.menu_book_rounded,
+                  tint: AppColors.adminPrimaryDark,
+                ),
+                const SizedBox(height: 12),
+                _SummaryMetricTile(
+                  value: '$guideCount',
+                  label: 'Langkah panduan',
+                  icon: Icons.route_rounded,
+                  tint: AppColors.success,
+                ),
+                const SizedBox(height: 12),
+                _SummaryMetricTile(
+                  value: '$reminderCount',
+                  label: 'Pesan dan pengingat',
+                  icon: Icons.notifications_active_outlined,
+                  tint: AppColors.warning,
+                ),
+              ];
+
+              return Column(children: children);
+            },
           ),
         ],
       ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:flutter/material.dart';
 
@@ -12,15 +14,60 @@ import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_text_fields.dart';
 import '../../widgets/content_cards.dart';
 
-class AdminGuidesScreen extends StatelessWidget {
+class AdminGuidesScreen extends StatefulWidget {
   const AdminGuidesScreen({super.key});
 
   static const routeName = '/admin/guides';
 
   @override
+  State<AdminGuidesScreen> createState() => _AdminGuidesScreenState();
+}
+
+class _AdminGuidesScreenState extends State<AdminGuidesScreen> {
+  final _searchController = TextEditingController();
+  Timer? _searchDebounce;
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _handleSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) {
+        return;
+      }
+      final normalized = value.trim().toLowerCase();
+      if (_searchQuery == normalized) {
+        return;
+      }
+      setState(() {
+        _searchQuery = normalized;
+      });
+    });
+  }
+
+  bool _matchesGuide(GuideStep step) {
+    if (_searchQuery.isEmpty) {
+      return true;
+    }
+
+    final haystacks = <String>[step.title];
+    return haystacks.any((item) => item.toLowerCase().contains(_searchQuery));
+  }
+
+  @override
   Widget build(BuildContext context) {
     final content = AppContentScope.of(context);
     final steps = content.primaryGuideSteps;
+    final filteredSteps = steps.where(_matchesGuide).toList(growable: false);
+    final titleCount = _searchQuery.isEmpty
+        ? '${steps.length}'
+        : '${filteredSteps.length} dari ${steps.length}';
 
     return AdminShell(
       title: 'Panduan Penanganan',
@@ -30,23 +77,38 @@ class AdminGuidesScreen extends StatelessWidget {
         children: [
           _GuidesHeader(onAction: () => _showGuideForm(context)),
           const SizedBox(height: 18),
+          AppTextField(
+            label: 'Cari panduan',
+            hintText: 'Cari judul panduan',
+            controller: _searchController,
+            prefixIcon: const Icon(Icons.search_rounded),
+            textInputAction: TextInputAction.search,
+            onChanged: _handleSearchChanged,
+          ),
+          const SizedBox(height: 18),
           Text(
-            'Urutan Langkah (${steps.length})',
+            'Urutan Langkah ($titleCount)',
             style: Theme.of(
               context,
             ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 12),
-          ...steps.map(
-            (step) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _GuideCard(
-                step: step,
-                onEdit: () => _showGuideForm(context, step: step),
-                onDelete: () => _confirmDelete(context, step),
+          if (filteredSteps.isEmpty)
+            const _SearchResultEmptyState(
+              title: 'Panduan tidak ditemukan',
+              description: 'Coba judul panduan lain.',
+            )
+          else
+            ...filteredSteps.map(
+              (step) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _GuideCard(
+                  step: step,
+                  onEdit: () => _showGuideForm(context, step: step),
+                  onDelete: () => _confirmDelete(context, step),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -88,6 +150,49 @@ class AdminGuidesScreen extends StatelessWidget {
       return;
     }
     AppFeedback.success(context, 'Langkah berhasil dihapus.');
+  }
+}
+
+class _SearchResultEmptyState extends StatelessWidget {
+  const _SearchResultEmptyState({
+    required this.title,
+    required this.description,
+  });
+
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(
+      child: Column(
+        children: [
+          Image.asset(
+            'assets/img/empty-state-ui.png',
+            width: 170,
+            height: 170,
+            fit: BoxFit.contain,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            description,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+              height: 1.45,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -392,7 +497,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
                     ? 'Ikon langkah wajib dipilih.'
                     : null,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               AppPrimaryButton(
                 label: widget.step == null
                     ? 'Simpan Langkah'
