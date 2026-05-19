@@ -8,6 +8,8 @@ enum AppFeedbackType { success, error, info, warning }
 class AppFeedback {
   const AppFeedback._();
 
+  static ({String message, AppFeedbackType type})? _pending;
+
   static Future<void> show(
     BuildContext context, {
     required String message,
@@ -58,6 +60,38 @@ class AppFeedback {
 
   static Future<void> warning(BuildContext context, String message) {
     return show(context, message: message, type: AppFeedbackType.warning);
+  }
+
+  static void queue({
+    required String message,
+    AppFeedbackType type = AppFeedbackType.info,
+  }) {
+    _pending = (message: message, type: type);
+  }
+
+  static void queueSuccess(String message) {
+    queue(message: message, type: AppFeedbackType.success);
+  }
+
+  static void queueError(String message) {
+    queue(message: message, type: AppFeedbackType.error);
+  }
+
+  static void queueInfo(String message) {
+    queue(message: message, type: AppFeedbackType.info);
+  }
+
+  static void queueWarning(String message) {
+    queue(message: message, type: AppFeedbackType.warning);
+  }
+
+  static Future<void> showQueuedIfAny(BuildContext context) async {
+    final pending = _pending;
+    if (pending == null) {
+      return;
+    }
+    _pending = null;
+    await show(context, message: pending.message, type: pending.type);
   }
 
   static ({Color color, IconData icon}) _schemeFor(AppFeedbackType type) {

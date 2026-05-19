@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
 import '../../state/app_session.dart';
+import '../../utils/app_feedback.dart';
 import '../../widgets/app_buttons.dart';
 import '../admin/admin_dashboard_screen.dart';
 import '../admin/admin_login_screen.dart';
@@ -9,11 +10,27 @@ import '../dashboard/dashboard_screen.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
 
-class WelcomeScreen extends StatelessWidget {
+class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
   static const routeName = '/';
   static const _heroImagePath = 'assets/img/starter img.png';
+
+  @override
+  State<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends State<WelcomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      AppFeedback.showQueuedIfAny(context);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +56,7 @@ class WelcomeScreen extends StatelessWidget {
               children: [
                 const Spacer(),
                 Image.asset(
-                  _heroImagePath,
+                  WelcomeScreen._heroImagePath,
                   width: 164,
                   height: 164,
                   fit: BoxFit.contain,

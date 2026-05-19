@@ -1,8 +1,14 @@
+class AppUserRole {
+  const AppUserRole._();
+
+  static const user = 'user';
+  static const admin = 'admin';
+}
+
 class ChildProfile {
   const ChildProfile({
     required this.id,
     required this.name,
-    this.diseaseIds = const [],
     this.birthDate = '12 Mei 2021',
     this.gender = 'Perempuan',
     this.allergyHistory = 'Tidak ada',
@@ -10,7 +16,6 @@ class ChildProfile {
 
   final String id;
   final String name;
-  final List<String> diseaseIds;
   final String birthDate;
   final String gender;
   final String allergyHistory;
@@ -18,7 +23,6 @@ class ChildProfile {
   ChildProfile copyWith({
     String? id,
     String? name,
-    List<String>? diseaseIds,
     String? birthDate,
     String? gender,
     String? allergyHistory,
@@ -26,7 +30,6 @@ class ChildProfile {
     return ChildProfile(
       id: id ?? this.id,
       name: name ?? this.name,
-      diseaseIds: diseaseIds ?? this.diseaseIds,
       birthDate: birthDate ?? this.birthDate,
       gender: gender ?? this.gender,
       allergyHistory: allergyHistory ?? this.allergyHistory,
@@ -37,7 +40,6 @@ class ChildProfile {
     return {
       'id': id,
       'name': name,
-      'diseaseIds': diseaseIds,
       'birthDate': birthDate,
       'gender': gender,
       'allergyHistory': allergyHistory,
@@ -48,9 +50,6 @@ class ChildProfile {
     return ChildProfile(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
-      diseaseIds: (json['diseaseIds'] as List<dynamic>? ?? const [])
-          .map((item) => item.toString())
-          .toList(),
       birthDate: json['birthDate'] as String? ?? '12 Mei 2021',
       gender: json['gender'] as String? ?? 'Perempuan',
       allergyHistory: json['allergyHistory'] as String? ?? 'Tidak ada',
@@ -62,22 +61,26 @@ class AppUser {
   static const _sentinel = Object();
 
   const AppUser({
+    required this.uid,
+    required this.role,
     required this.parentName,
     required this.email,
-    required this.password,
     required this.phone,
     required this.address,
     this.childProfiles = const [],
     this.activeChildId,
   });
 
+  final String uid;
+  final String role;
   final String parentName;
   final String email;
-  final String password;
   final String phone;
   final String address;
   final List<ChildProfile> childProfiles;
   final String? activeChildId;
+
+  bool get isAdmin => role == AppUserRole.admin;
 
   ChildProfile? get activeChild {
     if (childProfiles.isEmpty) {
@@ -92,18 +95,20 @@ class AppUser {
   }
 
   AppUser copyWith({
+    String? uid,
+    String? role,
     String? parentName,
     String? email,
-    String? password,
     String? phone,
     String? address,
     List<ChildProfile>? childProfiles,
     Object? activeChildId = _sentinel,
   }) {
     return AppUser(
+      uid: uid ?? this.uid,
+      role: role ?? this.role,
       parentName: parentName ?? this.parentName,
       email: email ?? this.email,
-      password: password ?? this.password,
       phone: phone ?? this.phone,
       address: address ?? this.address,
       childProfiles: childProfiles ?? this.childProfiles,
@@ -115,9 +120,10 @@ class AppUser {
 
   Map<String, dynamic> toJson() {
     return {
+      'uid': uid,
+      'role': role,
       'parentName': parentName,
       'email': email,
-      'password': password,
       'phone': phone,
       'address': address,
       'childProfiles': childProfiles.map((item) => item.toJson()).toList(),
@@ -126,20 +132,16 @@ class AppUser {
   }
 
   factory AppUser.fromJson(Map<String, dynamic> json) {
-    final rawChildren = json['childProfiles'] as List<dynamic>?;
-    final childProfiles = rawChildren == null || rawChildren.isEmpty
-        ? _migrateLegacyChild(json)
-        : rawChildren
-              .map((item) => ChildProfile.fromJson(item as Map<String, dynamic>))
-              .toList();
-    final activeChildId = json['activeChildId'] as String?;
+    final childProfiles = _parseChildProfiles(json);
+    final activeChildId = _asStringOrNull(json['activeChildId']);
 
     return AppUser(
-      parentName: json['parentName'] as String? ?? '',
-      email: json['email'] as String? ?? '',
-      password: json['password'] as String? ?? '',
-      phone: json['phone'] as String? ?? '',
-      address: json['address'] as String? ?? '',
+      uid: _asStringOrNull(json['uid']) ?? '',
+      role: _asStringOrNull(json['role']) ?? AppUserRole.user,
+      parentName: _asStringOrNull(json['parentName']) ?? '',
+      email: _asStringOrNull(json['email']) ?? '',
+      phone: _asStringOrNull(json['phone']) ?? '',
+      address: _asStringOrNull(json['address']) ?? '',
       childProfiles: childProfiles,
       activeChildId: childProfiles.any((item) => item.id == activeChildId)
           ? activeChildId
@@ -150,7 +152,7 @@ class AppUser {
   }
 
   static List<ChildProfile> _migrateLegacyChild(Map<String, dynamic> json) {
-    final legacyName = (json['childName'] as String? ?? '').trim();
+    final legacyName = (_asStringOrNull(json['childName']) ?? '').trim();
     if (legacyName.isEmpty || legacyName == '-') {
       return const [];
     }
@@ -158,13 +160,37 @@ class AppUser {
       ChildProfile(
         id: 'child-legacy',
         name: legacyName,
-        diseaseIds: (json['childDiseaseIds'] as List<dynamic>? ?? const [])
-            .map((item) => item.toString())
-            .toList(),
-        birthDate: json['childBirthDate'] as String? ?? '12 Mei 2021',
-        gender: json['childGender'] as String? ?? 'Perempuan',
-        allergyHistory: json['childAllergyHistory'] as String? ?? 'Tidak ada',
+        birthDate: _asStringOrNull(json['childBirthDate']) ?? '12 Mei 2021',
+        gender: _asStringOrNull(json['childGender']) ?? 'Perempuan',
+        allergyHistory:
+            _asStringOrNull(json['childAllergyHistory']) ?? 'Tidak ada',
       ),
     ];
+  }
+
+  static List<ChildProfile> _parseChildProfiles(Map<String, dynamic> json) {
+    final rawChildren = json['childProfiles'];
+    if (rawChildren is List) {
+      final parsed = rawChildren
+          .whereType<Map>()
+          .map(
+            (item) => ChildProfile.fromJson(
+              item.map((key, value) => MapEntry(key.toString(), value)),
+            ),
+          )
+          .where((item) => item.id.trim().isNotEmpty || item.name.trim().isNotEmpty)
+          .toList(growable: false);
+      if (parsed.isNotEmpty) {
+        return parsed;
+      }
+    }
+    return _migrateLegacyChild(json);
+  }
+
+  static String? _asStringOrNull(Object? value) {
+    if (value == null) {
+      return null;
+    }
+    return value.toString();
   }
 }

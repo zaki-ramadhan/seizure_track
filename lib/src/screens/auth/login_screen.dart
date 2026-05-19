@@ -47,7 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     final session = AppSessionScope.of(context);
-    final success = await session.login(
+    final message = await session.login(
       email: _emailController.text,
       password: _passwordController.text,
     );
@@ -57,14 +57,12 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _isSubmitting = false;
     });
-    if (!success) {
-      AppFeedback.error(
-        context,
-        'Email atau password tidak cocok, atau akun belum terdaftar.',
-      );
+    if (message != null) {
+      AppFeedback.error(context, message);
       return;
     }
 
+    AppFeedback.queueSuccess('Berhasil masuk.');
     Navigator.pushReplacementNamed(context, DashboardScreen.routeName);
   }
 
@@ -103,7 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 children: [
                   AppTextField(
                     label: 'Email',
-                    hintText: 'ayahbunda@mail.com',
+                    hintText: 'Masukkan email',
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,

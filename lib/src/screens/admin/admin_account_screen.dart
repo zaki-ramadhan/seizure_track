@@ -57,7 +57,7 @@ class _AdminAccountScreenState extends State<AdminAccountScreen> {
       _profileLoading = true;
     });
     final session = AppSessionScope.of(context);
-    await session.updateAdminProfile(
+    final message = await session.updateAdminProfile(
       adminName: _nameController.text,
       email: _emailController.text,
     );
@@ -67,6 +67,10 @@ class _AdminAccountScreenState extends State<AdminAccountScreen> {
     setState(() {
       _profileLoading = false;
     });
+    if (message != null) {
+      AppFeedback.error(context, message);
+      return;
+    }
     AppFeedback.success(context, 'Akun admin berhasil diperbarui.');
   }
 

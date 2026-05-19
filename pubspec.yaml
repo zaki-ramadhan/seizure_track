@@ -42,6 +42,11 @@ dependencies:
   intl: ^0.20.2
   shared_preferences: ^2.5.3
   another_flushbar: ^1.12.30
+  panara_dialogs: ^0.1.5
+  firebase_core: ^4.9.0
+  firebase_auth: ^6.5.1
+  cloud_firestore: ^6.4.1
+  flutter_local_notifications: ^21.0.0
 
 dev_dependencies:
   flutter_test:

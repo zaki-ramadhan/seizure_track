@@ -16,6 +16,7 @@ class LocalCacheService {
   static const _educationTopicsKey = 'education_topics';
   static const _guideStepsKey = 'guide_steps';
   static const _remindersKey = 'reminders';
+  static const _readReminderIdsKey = 'read_reminder_ids';
 
   Future<AppUser?> getStoredUser() async {
     final prefs = await SharedPreferences.getInstance();
@@ -195,6 +196,24 @@ class LocalCacheService {
   Future<void> saveReminderMaps(List<Map<String, dynamic>> items) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_remindersKey, jsonEncode(items));
+  }
+
+  Future<List<String>> getReadReminderIds() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(_readReminderIdsKey) ?? const [];
+  }
+
+  Future<void> markReminderIdsRead(List<String> ids) async {
+    final prefs = await SharedPreferences.getInstance();
+    final current = prefs.getStringList(_readReminderIdsKey) ?? const [];
+    final merged = {...current, ...ids.where((item) => item.trim().isNotEmpty)};
+    await prefs.setStringList(_readReminderIdsKey, merged.toList(growable: false));
+  }
+
+  Future<int> getUnreadReminderCount(List<String> ids) async {
+    final readIds = await getReadReminderIds();
+    final readSet = readIds.toSet();
+    return ids.where((item) => !readSet.contains(item)).length;
   }
 
   Future<void> _saveUsers(List<AppUser> users) async {

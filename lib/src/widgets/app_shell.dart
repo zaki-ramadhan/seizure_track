@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../services/local_cache_service.dart';
+import '../state/app_content_controller.dart';
 import '../screens/account/account_screen.dart';
 import '../screens/dashboard/dashboard_screen.dart';
 import '../screens/education/education_screen.dart';
@@ -35,14 +37,13 @@ class AppShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final actionWidgets = <Widget>[
       if (showNotificationAction)
-        IconButton(
-          onPressed: () {
+        _NotificationActionButton(
+          onTap: () {
             final currentRoute = ModalRoute.of(context)?.settings.name;
             if (currentRoute != '/notifications') {
               Navigator.pushNamed(context, '/notifications');
             }
           },
-          icon: const Icon(Icons.notifications_none_rounded),
         ),
       ...?actions,
     ];
@@ -160,6 +161,34 @@ class AppShell extends StatelessWidget {
   }
 }
 
+class _NotificationActionButton extends StatelessWidget {
+  const _NotificationActionButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = AppContentScope.of(context);
+    final reminderIds = content.primaryReminders
+        .map((item) => item.id)
+        .toList(growable: false);
+
+    return FutureBuilder<int>(
+      future: LocalCacheService().getUnreadReminderCount(reminderIds),
+      builder: (context, snapshot) {
+        final count = snapshot.data ?? 0;
+        return IconButton(
+          onPressed: onTap,
+          icon: _IconBadge(
+            icon: Icons.notifications_none_rounded,
+            count: count,
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _ActiveNavIcon extends StatelessWidget {
   const _ActiveNavIcon({required this.icon, required this.color});
 
@@ -187,5 +216,48 @@ class _InactiveNavIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Icon(icon, size: 26, color: AppColors.textSecondary);
+  }
+}
+
+class _IconBadge extends StatelessWidget {
+  const _IconBadge({
+    required this.icon,
+    required this.count,
+  });
+
+  final IconData icon;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(icon),
+        if (count > 0)
+          Positioned(
+            right: -6,
+            top: -4,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              constraints: const BoxConstraints(minWidth: 16),
+              decoration: BoxDecoration(
+                color: AppColors.danger,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                count > 99 ? '99+' : '$count',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }

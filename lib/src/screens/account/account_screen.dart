@@ -6,6 +6,8 @@ import 'edit_profile_screen.dart';
 import 'manage_children_screen.dart';
 import '../../state/app_session.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/app_dialogs.dart';
+import '../../utils/app_feedback.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/content_cards.dart';
 
@@ -41,24 +43,12 @@ class AccountScreen extends StatelessWidget {
               Navigator.pushNamed(context, ChangePasswordScreen.routeName);
             },
             onLogout: () async {
-              final confirmed = await showDialog<bool>(
-                context: context,
-                builder: (dialogContext) {
-                  return AlertDialog(
-                    title: const Text('Keluar akun'),
-                    content: const Text('Apakah Anda yakin ingin keluar akun?'),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(dialogContext, false),
-                        child: const Text('Batal'),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(dialogContext, true),
-                        child: const Text('Keluar'),
-                      ),
-                    ],
-                  );
-                },
+              final confirmed = await AppDialogs.confirm(
+                context,
+                title: 'Keluar akun',
+                message: 'Apakah Anda yakin ingin keluar akun?',
+                confirmText: 'Keluar',
+                danger: true,
               );
 
               if (confirmed != true || !context.mounted) {
@@ -69,6 +59,7 @@ class AccountScreen extends StatelessWidget {
               if (!context.mounted) {
                 return;
               }
+              AppFeedback.queueSuccess('Berhasil keluar akun.');
               Navigator.pushNamedAndRemoveUntil(
                 context,
                 WelcomeScreen.routeName,

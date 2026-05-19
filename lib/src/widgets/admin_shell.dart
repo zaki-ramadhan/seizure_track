@@ -8,6 +8,7 @@ import '../screens/admin/admin_notifications_screen.dart';
 import '../screens/admin/admin_topics_screen.dart';
 import '../state/app_session.dart';
 import '../theme/app_colors.dart';
+import '../utils/app_feedback.dart';
 
 enum AdminBottomTab { dashboard, topics, guides, notifications, account }
 
@@ -47,6 +48,7 @@ class AdminShell extends StatelessWidget {
               if (!context.mounted) {
                 return;
               }
+              AppFeedback.queueSuccess('Berhasil keluar dari panel admin.');
               Navigator.pushNamedAndRemoveUntil(
                 context,
                 AdminLoginScreen.routeName,

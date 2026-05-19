@@ -16,44 +16,9 @@ class FeatureItem {
   final Color tint;
 }
 
-class DiseaseProfile {
-  const DiseaseProfile({
-    required this.id,
-    required this.name,
-    required this.subtitle,
-    required this.iconKey,
-  });
-
-  final String id;
-  final String name;
-  final String subtitle;
-  final String iconKey;
-
-  IconData get icon => AppIconCatalog.iconFor(iconKey);
-
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'name': name,
-      'subtitle': subtitle,
-      'iconKey': iconKey,
-    };
-  }
-
-  factory DiseaseProfile.fromJson(Map<String, dynamic> json) {
-    return DiseaseProfile(
-      id: json['id'] as String? ?? '',
-      name: json['name'] as String? ?? '',
-      subtitle: json['subtitle'] as String? ?? '',
-      iconKey: json['iconKey'] as String? ?? 'disease_febrile',
-    );
-  }
-}
-
 class EducationTopic {
   const EducationTopic({
     required this.id,
-    required this.diseaseId,
     required this.tabLabel,
     required this.title,
     required this.description,
@@ -62,7 +27,6 @@ class EducationTopic {
   });
 
   final String id;
-  final String diseaseId;
   final String tabLabel;
   final String title;
   final String description;
@@ -71,7 +35,6 @@ class EducationTopic {
 
   EducationTopic copyWith({
     String? id,
-    String? diseaseId,
     String? tabLabel,
     String? title,
     String? description,
@@ -80,7 +43,6 @@ class EducationTopic {
   }) {
     return EducationTopic(
       id: id ?? this.id,
-      diseaseId: diseaseId ?? this.diseaseId,
       tabLabel: tabLabel ?? this.tabLabel,
       title: title ?? this.title,
       description: description ?? this.description,
@@ -92,7 +54,6 @@ class EducationTopic {
   Map<String, dynamic> toJson() {
     return {
       'id': id,
-      'diseaseId': diseaseId,
       'tabLabel': tabLabel,
       'title': title,
       'description': description,
@@ -104,7 +65,6 @@ class EducationTopic {
   factory EducationTopic.fromJson(Map<String, dynamic> json) {
     return EducationTopic(
       id: json['id'] as String? ?? '',
-      diseaseId: json['diseaseId'] as String? ?? 'febrile-seizure',
       tabLabel: json['tabLabel'] as String? ?? '',
       title: json['title'] as String? ?? '',
       description: json['description'] as String? ?? '',
@@ -119,7 +79,6 @@ class EducationTopic {
 class GuideStep {
   const GuideStep({
     required this.id,
-    required this.diseaseId,
     required this.number,
     required this.title,
     required this.description,
@@ -127,7 +86,6 @@ class GuideStep {
   });
 
   final String id;
-  final String diseaseId;
   final int number;
   final String title;
   final String description;
@@ -137,7 +95,6 @@ class GuideStep {
 
   GuideStep copyWith({
     String? id,
-    String? diseaseId,
     int? number,
     String? title,
     String? description,
@@ -145,7 +102,6 @@ class GuideStep {
   }) {
     return GuideStep(
       id: id ?? this.id,
-      diseaseId: diseaseId ?? this.diseaseId,
       number: number ?? this.number,
       title: title ?? this.title,
       description: description ?? this.description,
@@ -156,7 +112,6 @@ class GuideStep {
   Map<String, dynamic> toJson() {
     return {
       'id': id,
-      'diseaseId': diseaseId,
       'number': number,
       'title': title,
       'description': description,
@@ -167,7 +122,6 @@ class GuideStep {
   factory GuideStep.fromJson(Map<String, dynamic> json) {
     return GuideStep(
       id: json['id'] as String? ?? '',
-      diseaseId: json['diseaseId'] as String? ?? 'febrile-seizure',
       number: json['number'] as int? ?? 1,
       title: json['title'] as String? ?? '',
       description: json['description'] as String? ?? '',
@@ -179,7 +133,6 @@ class GuideStep {
 class ReminderItem {
   const ReminderItem({
     required this.id,
-    required this.diseaseId,
     required this.title,
     required this.description,
     required this.timeLabel,
@@ -188,7 +141,6 @@ class ReminderItem {
   });
 
   final String id;
-  final String diseaseId;
   final String title;
   final String description;
   final String timeLabel;
@@ -199,7 +151,6 @@ class ReminderItem {
 
   ReminderItem copyWith({
     String? id,
-    String? diseaseId,
     String? title,
     String? description,
     String? timeLabel,
@@ -208,7 +159,6 @@ class ReminderItem {
   }) {
     return ReminderItem(
       id: id ?? this.id,
-      diseaseId: diseaseId ?? this.diseaseId,
       title: title ?? this.title,
       description: description ?? this.description,
       timeLabel: timeLabel ?? this.timeLabel,
@@ -220,7 +170,6 @@ class ReminderItem {
   Map<String, dynamic> toJson() {
     return {
       'id': id,
-      'diseaseId': diseaseId,
       'title': title,
       'description': description,
       'timeLabel': timeLabel,
@@ -232,11 +181,10 @@ class ReminderItem {
   factory ReminderItem.fromJson(Map<String, dynamic> json) {
     return ReminderItem(
       id: json['id'] as String? ?? '',
-      diseaseId: json['diseaseId'] as String? ?? 'febrile-seizure',
       title: json['title'] as String? ?? '',
       description: json['description'] as String? ?? '',
       timeLabel: json['timeLabel'] as String? ?? '',
-      statusLabel: json['statusLabel'] as String? ?? '',
+      statusLabel: json['statusLabel'] as String? ?? 'Info',
       iconKey: json['iconKey'] as String? ?? 'reminder_info',
     );
   }
@@ -245,196 +193,94 @@ class ReminderItem {
 class AppContentDefaults {
   const AppContentDefaults._();
 
-  static const diseases = <DiseaseProfile>[
-    DiseaseProfile(
-      id: 'febrile-seizure',
-      name: 'Kejang Demam',
-      subtitle: 'Respon awal saat anak kejang disertai demam.',
-      iconKey: 'disease_febrile',
-    ),
-    DiseaseProfile(
-      id: 'high-fever',
-      name: 'Demam Tinggi',
-      subtitle: 'Pemantauan suhu, cairan, dan tanda bahaya.',
-      iconKey: 'disease_fever',
-    ),
-  ];
-
   static const educationTopics = <EducationTopic>[
     EducationTopic(
-      id: 'topic-definition-seizure',
-      diseaseId: 'febrile-seizure',
+      id: 'topic-definition',
       tabLabel: 'Pengertian',
-      title: 'Apa itu kejang demam?',
+      title: 'Apa itu Kejang Demam?',
       description:
-          'Kejang demam adalah kejang yang muncul ketika suhu tubuh anak meningkat akibat demam, umumnya pada usia balita.',
-      highlightTitle: 'Hal yang perlu diketahui',
+          'Kejang demam adalah kejang yang terjadi saat suhu tubuh anak meningkat akibat demam, dan paling sering terjadi pada usia 6 bulan sampai 5 tahun.',
+      highlightTitle: 'Hal yang Perlu Diketahui',
       bullets: [
-        'Sering terjadi pada anak usia 6 bulan sampai 5 tahun.',
-        'Tidak selalu menandakan epilepsi.',
-        'Pemantauan suhu dan durasi kejadian sangat penting.',
+        'Umumnya berlangsung singkat dan berhenti sendiri.',
+        'Sering terjadi pada anak yang sebelumnya tampak sehat.',
+        'Tetap perlu dipantau agar penanganan awal dilakukan dengan tepat.',
       ],
     ),
     EducationTopic(
-      id: 'topic-cause-seizure',
-      diseaseId: 'febrile-seizure',
+      id: 'topic-causes',
       tabLabel: 'Penyebab',
-      title: 'Apa pemicu yang sering muncul?',
+      title: 'Apa yang memicu kejang demam?',
       description:
-          'Kenaikan suhu tubuh yang cepat lebih sering memicu kejang dibanding angka suhu tertentu saja.',
-      highlightTitle: 'Pemicu umum',
+          'Kejang demam biasanya dipicu oleh kenaikan suhu tubuh yang cepat, terutama saat anak sedang mengalami infeksi seperti flu, radang tenggorokan, atau infeksi telinga.',
+      highlightTitle: 'Pemicu yang Sering Ditemui',
       bullets: [
-        'Infeksi virus atau bakteri yang menyebabkan demam.',
-        'Respons tubuh setelah imunisasi tertentu.',
-        'Riwayat keluarga dengan kejang demam.',
+        'Demam tinggi yang muncul mendadak.',
+        'Infeksi virus atau bakteri pada anak.',
+        'Riwayat kejang demam pada keluarga dapat meningkatkan risiko.',
       ],
     ),
     EducationTopic(
-      id: 'topic-symptom-seizure',
-      diseaseId: 'febrile-seizure',
+      id: 'topic-symptoms',
       tabLabel: 'Tanda Gejala',
-      title: 'Tanda yang perlu diwaspadai',
+      title: 'Tanda yang perlu dikenali orang tua',
       description:
-          'Anak bisa tampak kaku, mata mendelik, tubuh bergetar, atau tidak responsif untuk beberapa saat.',
-      highlightTitle: 'Segera cari bantuan bila',
+          'Anak bisa tampak kaku, mata mendelik, tubuh tersentak, dan tidak responsif beberapa saat ketika kejang berlangsung.',
+      highlightTitle: 'Gejala yang Sering Muncul',
       bullets: [
-        'Kejang berlangsung lebih dari 5 menit.',
-        'Anak sulit bernapas atau membiru.',
-        'Kejang berulang dalam 24 jam.',
-      ],
-    ),
-    EducationTopic(
-      id: 'topic-definition-fever',
-      diseaseId: 'high-fever',
-      tabLabel: 'Pengertian',
-      title: 'Apa itu demam tinggi pada anak?',
-      description:
-          'Demam tinggi adalah kondisi ketika suhu tubuh anak meningkat di atas normal dan perlu dipantau dengan teliti.',
-      highlightTitle: 'Dasar yang perlu dipahami',
-      bullets: [
-        'Demam adalah tanda tubuh sedang melawan infeksi.',
-        'Anak bisa tampak lemas, rewel, atau kehilangan nafsu makan.',
-        'Pemantauan suhu berkala membantu menentukan langkah berikutnya.',
-      ],
-    ),
-    EducationTopic(
-      id: 'topic-cause-fever',
-      diseaseId: 'high-fever',
-      tabLabel: 'Penyebab',
-      title: 'Penyebab demam tinggi yang umum',
-      description:
-          'Demam tinggi pada anak sering dipicu oleh infeksi virus, bakteri, atau reaksi tubuh terhadap kondisi tertentu.',
-      highlightTitle: 'Penyebab yang sering ditemukan',
-      bullets: [
-        'Infeksi saluran napas atas.',
-        'Infeksi tenggorokan atau telinga.',
-        'Kurang cairan saat anak sedang sakit.',
-      ],
-    ),
-    EducationTopic(
-      id: 'topic-symptom-fever',
-      diseaseId: 'high-fever',
-      tabLabel: 'Tanda Gejala',
-      title: 'Tanda demam tinggi yang perlu diawasi',
-      description:
-          'Selain tubuh terasa panas, anak dapat tampak menggigil, lemah, dan lebih banyak tidur dari biasanya.',
-      highlightTitle: 'Tanda bahaya',
-      bullets: [
-        'Anak sulit dibangunkan.',
-        'Muntah berulang dan tidak mau minum.',
-        'Suhu tetap sangat tinggi setelah penanganan awal.',
+        'Tubuh kaku atau bergerak tersentak berulang.',
+        'Tatapan kosong atau mata mendelik ke atas.',
+        'Setelah kejang, anak bisa tampak lemas atau mengantuk.',
       ],
     ),
   ];
 
   static const guideSteps = <GuideStep>[
     GuideStep(
-      id: 'guide-1-seizure',
-      diseaseId: 'febrile-seizure',
+      id: 'guide-1',
       number: 1,
-      title: 'Tetap tenang dan amankan area',
+      title: 'Tetap tenang dan pastikan anak aman',
       description:
-          'Pindahkan benda keras atau tajam di sekitar anak agar tidak menambah risiko cedera.',
+          'Pindahkan benda keras atau tajam di sekitar anak agar tidak melukai tubuhnya saat kejang berlangsung.',
       iconKey: 'guide_calm',
     ),
     GuideStep(
-      id: 'guide-2-seizure',
-      diseaseId: 'febrile-seizure',
+      id: 'guide-2',
       number: 2,
       title: 'Posisikan anak miring ke samping',
       description:
-          'Recovery position membantu menjaga jalan napas tetap terbuka saat anak tidak sepenuhnya sadar.',
+          'Posisi miring membantu jalan napas tetap terbuka dan mengurangi risiko tersedak saat ada air liur atau muntah.',
       iconKey: 'guide_position',
     ),
     GuideStep(
-      id: 'guide-3-seizure',
-      diseaseId: 'febrile-seizure',
+      id: 'guide-3',
       number: 3,
       title: 'Longgarkan pakaian yang ketat',
       description:
-          'Terutama di sekitar leher agar pernapasan tidak terganggu dan anak lebih nyaman.',
+          'Terutama di sekitar leher agar anak lebih nyaman dan pernapasan tidak terganggu.',
       iconKey: 'guide_clothes',
     ),
     GuideStep(
-      id: 'guide-4-seizure',
-      diseaseId: 'febrile-seizure',
+      id: 'guide-4',
       number: 4,
-      title: 'Jangan masukkan apa pun ke mulut',
+      title: 'Jangan masukkan apa pun ke mulut anak',
       description:
-          'Hindari sendok, jari, atau obat oral saat kejang masih berlangsung karena bisa melukai.',
+          'Hindari sendok, jari, kain, atau obat oral saat kejang masih berlangsung.',
       iconKey: 'guide_warning',
     ),
     GuideStep(
-      id: 'guide-5-seizure',
-      diseaseId: 'febrile-seizure',
+      id: 'guide-5',
       number: 5,
-      title: 'Catat durasi dan gejala',
+      title: 'Catat durasi dan kondisi anak',
       description:
-          'Setelah kejang selesai, simpan waktu mulai, durasi, suhu tubuh, dan tindakan yang sudah dilakukan.',
+          'Simpan waktu kejadian, durasi, suhu tubuh, dan tindakan yang dilakukan setelah kejang selesai.',
       iconKey: 'guide_timer',
-    ),
-    GuideStep(
-      id: 'guide-1-fever',
-      diseaseId: 'high-fever',
-      number: 1,
-      title: 'Ukur suhu tubuh anak',
-      description:
-          'Gunakan termometer untuk memastikan suhu dan memantau perubahan selama anak demam.',
-      iconKey: 'guide_timer',
-    ),
-    GuideStep(
-      id: 'guide-2-fever',
-      diseaseId: 'high-fever',
-      number: 2,
-      title: 'Berikan cairan lebih sering',
-      description:
-          'Pastikan anak minum sedikit demi sedikit agar tidak kekurangan cairan.',
-      iconKey: 'guide_calm',
-    ),
-    GuideStep(
-      id: 'guide-3-fever',
-      diseaseId: 'high-fever',
-      number: 3,
-      title: 'Kenakan pakaian yang tipis',
-      description:
-          'Pakaian yang nyaman membantu anak tidak merasa terlalu panas.',
-      iconKey: 'guide_clothes',
-    ),
-    GuideStep(
-      id: 'guide-4-fever',
-      diseaseId: 'high-fever',
-      number: 4,
-      title: 'Pantau tanda bahaya',
-      description:
-          'Segera cari bantuan bila anak tampak sangat lemah, sesak, atau tidak mau minum sama sekali.',
-      iconKey: 'guide_warning',
     ),
   ];
 
   static const reminders = <ReminderItem>[
     ReminderItem(
-      id: 'reminder-medicine-seizure',
-      diseaseId: 'febrile-seizure',
+      id: 'reminder-medicine',
       title: 'Obat Penurun Panas',
       description: 'Paracetamol sesuai arahan dokter.',
       timeLabel: 'Jam 10:00',
@@ -442,37 +288,17 @@ class AppContentDefaults {
       iconKey: 'reminder_medicine',
     ),
     ReminderItem(
-      id: 'reminder-doctor-seizure',
-      diseaseId: 'febrile-seizure',
+      id: 'reminder-doctor',
       title: 'Kontrol ke Dokter',
-      description: 'Jadwal kontrol rutin dan evaluasi gejala kejang demam.',
+      description: 'Jadwal kontrol rutin untuk evaluasi kejang demam anak.',
       timeLabel: '15 Mei 2026',
       statusLabel: 'Belum',
       iconKey: 'reminder_doctor',
     ),
     ReminderItem(
-      id: 'reminder-tip-seizure',
-      diseaseId: 'febrile-seizure',
+      id: 'reminder-tip',
       title: 'Tips Harian',
       description: 'Simpan catatan suhu tubuh dan durasi kejadian bila kejang muncul kembali.',
-      timeLabel: 'Baca sekarang',
-      statusLabel: 'Info',
-      iconKey: 'reminder_info',
-    ),
-    ReminderItem(
-      id: 'reminder-temperature-fever',
-      diseaseId: 'high-fever',
-      title: 'Cek Suhu Tubuh',
-      description: 'Ukur suhu tubuh anak setiap beberapa jam selama demam tinggi.',
-      timeLabel: 'Jam 14:00',
-      statusLabel: 'Belum',
-      iconKey: 'reminder_temperature',
-    ),
-    ReminderItem(
-      id: 'reminder-water-fever',
-      diseaseId: 'high-fever',
-      title: 'Tips Cairan',
-      description: 'Berikan air putih atau oralit sedikit demi sedikit agar anak tetap terhidrasi.',
       timeLabel: 'Baca sekarang',
       statusLabel: 'Info',
       iconKey: 'reminder_info',
@@ -540,37 +366,11 @@ class AppIconCatalog {
       icon: Icons.water_drop_outlined,
     ),
     IconOption(
-      key: 'reminder_temperature',
-      label: 'Suhu',
-      icon: Icons.thermostat_auto_outlined,
-    ),
-    IconOption(
       key: 'reminder_alert',
       label: 'Alarm',
       icon: Icons.notifications_active_outlined,
     ),
   ];
-
-  static const diseaseOptions = <IconOption>[
-    IconOption(
-      key: 'disease_febrile',
-      label: 'Kejang Demam',
-      icon: Icons.health_and_safety_outlined,
-    ),
-    IconOption(
-      key: 'disease_fever',
-      label: 'Demam Tinggi',
-      icon: Icons.thermostat_rounded,
-    ),
-  ];
-
-  static String defaultDiseaseIconKeyForName(String name) {
-    final lower = name.toLowerCase();
-    if (lower.contains('kejang')) {
-      return 'disease_febrile';
-    }
-    return 'disease_fever';
-  }
 
   static IconData iconFor(String key) {
     return switch (key) {
@@ -582,10 +382,7 @@ class AppIconCatalog {
       'reminder_medicine' => Icons.medication_liquid_outlined,
       'reminder_doctor' => Icons.calendar_month_outlined,
       'reminder_info' => Icons.water_drop_outlined,
-      'reminder_temperature' => Icons.thermostat_auto_outlined,
       'reminder_alert' => Icons.notifications_active_outlined,
-      'disease_febrile' => Icons.health_and_safety_outlined,
-      'disease_fever' => Icons.thermostat_rounded,
       _ => Icons.info_outline_rounded,
     };
   }

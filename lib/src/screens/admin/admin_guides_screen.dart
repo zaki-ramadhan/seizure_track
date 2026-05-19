@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../data/app_content.dart';
 import '../../state/app_content_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/app_dialogs.dart';
+import '../../utils/app_feedback.dart';
 import '../../widgets/admin_shell.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_dropdown_field.dart';
@@ -53,34 +55,28 @@ class AdminGuidesScreen extends StatelessWidget {
   }
 
   Future<void> _showGuideForm(BuildContext context, {GuideStep? step}) async {
-    await showModalBottomSheet<void>(
+    final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => _GuideFormSheet(step: step),
     );
+    if (saved == true && context.mounted) {
+      AppFeedback.success(
+        context,
+        step == null ? 'Langkah berhasil ditambahkan.' : 'Langkah berhasil diperbarui.',
+      );
+    }
   }
 
   Future<void> _confirmDelete(BuildContext context, GuideStep step) async {
     final content = AppContentScope.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Hapus langkah'),
-          content: Text('Hapus langkah ${step.number} dari panduan pasien?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Batal'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Hapus'),
-            ),
-          ],
-        );
-      },
+    final confirmed = await AppDialogs.confirm(
+      context,
+      title: 'Hapus langkah',
+      message: 'Hapus langkah ${step.number} dari panduan pasien?',
+      confirmText: 'Hapus',
+      danger: true,
     );
 
     if (confirmed != true) {
@@ -88,6 +84,10 @@ class AdminGuidesScreen extends StatelessWidget {
     }
 
     await content.deleteGuideStep(step.id);
+    if (!context.mounted) {
+      return;
+    }
+    AppFeedback.success(context, 'Langkah berhasil dihapus.');
   }
 }
 
@@ -290,7 +290,6 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
     final content = AppContentScope.of(context);
     final step = GuideStep(
       id: widget.step?.id ?? 'guide-${DateTime.now().microsecondsSinceEpoch}',
-      diseaseId: AppContentDefaults.diseases.first.id,
       number: int.parse(_numberController.text.trim()),
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim(),
@@ -300,7 +299,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
     if (!mounted) {
       return;
     }
-    Navigator.pop(context);
+    Navigator.pop(context, true);
   }
 
   @override

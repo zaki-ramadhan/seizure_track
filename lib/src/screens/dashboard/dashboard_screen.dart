@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/app_content.dart';
 import '../../theme/app_colors.dart';
 import '../../state/app_session.dart';
+import '../../utils/app_feedback.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/content_cards.dart';
 import '../education/education_screen.dart';
@@ -10,11 +11,27 @@ import '../guide/guide_screen.dart';
 import '../incident/incident_screen.dart';
 import '../notifications/notifications_screen.dart';
 
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
 
   static const routeName = '/dashboard';
   static const _heroImagePath = 'assets/img/parent-child.png';
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      AppFeedback.showQueuedIfAny(context);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +93,7 @@ class DashboardScreen extends StatelessWidget {
                     right: -12,
                     bottom: -26,
                     child: Image.asset(
-                      _heroImagePath,
+                      DashboardScreen._heroImagePath,
                       width: 208,
                       height: 208,
                       fit: BoxFit.contain,

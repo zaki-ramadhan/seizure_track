@@ -192,11 +192,11 @@ class _IncidentScreenState extends State<IncidentScreen> {
       bottomTab: AppBottomTab.incident,
       fallbackRoute: '/dashboard',
       actions: [
-        IconButton(
-          onPressed: () {
+        _IncidentHistoryActionButton(
+          childId: session.activeChildId,
+          onTap: () {
             Navigator.pushNamed(context, IncidentHistoryScreen.routeName);
           },
-          icon: const Icon(Icons.history_rounded),
         ),
       ],
       child: Form(
@@ -217,7 +217,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Form tetap bisa dilihat, tetapi catatan tidak akan disimpan sebelum Anda menambahkan data anak.',
+                      'Silakan tambahkan data anak terlebih dahulu agar catatan kejadian bisa disimpan.',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
                         height: 1.45,
@@ -454,6 +454,78 @@ class _IncidentScreenState extends State<IncidentScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _IncidentHistoryActionButton extends StatelessWidget {
+  const _IncidentHistoryActionButton({
+    required this.childId,
+    required this.onTap,
+  });
+
+  final String? childId;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<IncidentRecord>>(
+      future: childId == null
+          ? Future.value(const [])
+          : LocalCacheService().getIncidentRecordsByChildId(childId!),
+      builder: (context, snapshot) {
+        final count = snapshot.data?.length ?? 0;
+        return IconButton(
+          onPressed: onTap,
+          icon: _AppBarBadgeIcon(
+            icon: Icons.history_rounded,
+            count: count,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AppBarBadgeIcon extends StatelessWidget {
+  const _AppBarBadgeIcon({
+    required this.icon,
+    required this.count,
+  });
+
+  final IconData icon;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Icon(icon),
+        if (count > 0)
+          Positioned(
+            right: -6,
+            top: -4,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              constraints: const BoxConstraints(minWidth: 16),
+              decoration: BoxDecoration(
+                color: AppColors.danger,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                count > 99 ? '99+' : '$count',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

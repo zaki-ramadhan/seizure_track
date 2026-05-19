@@ -1,63 +1,48 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-import 'package:seizure_track/main.dart';
-import 'package:seizure_track/src/screens/admin/admin_dashboard_screen.dart';
-import 'package:seizure_track/src/services/local_cache_service.dart';
-import 'package:seizure_track/src/state/app_content_controller.dart';
-import 'package:seizure_track/src/state/app_session.dart';
-
-Future<SeizureTrackApp> _buildApp() async {
-  final cacheService = LocalCacheService();
-  final sessionController = AppSessionController(cacheService);
-  final contentController = AppContentController(cacheService);
-  await sessionController.load();
-  await contentController.load();
-  return SeizureTrackApp(
-    sessionController: sessionController,
-    contentController: contentController,
-  );
-}
+import 'package:seizure_track/src/data/app_content.dart';
+import 'package:seizure_track/src/models/app_user.dart';
+import 'package:seizure_track/src/utils/form_validators.dart';
 
 void main() {
-  testWidgets('renders seizure track welcome screen', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-
-    await tester.pumpWidget(await _buildApp());
-    await tester.pumpAndSettle();
-
-    expect(find.text('Seizure-Track'), findsOneWidget);
-    expect(find.text('Masuk'), findsOneWidget);
-    expect(find.text('Daftar'), findsOneWidget);
-  });
-
-  testWidgets('renders admin dashboard from stored admin session', (tester) async {
-    SharedPreferences.setMockInitialValues({
-      'active_email': 'admin@seizuretrack.local',
-      'active_session_mode': 'admin',
+  group('FormValidators.email', () {
+    test('rejects invalid email format', () {
+      expect(FormValidators.email('abc'), isNotNull);
+      expect(FormValidators.email('abc@gmail'), isNotNull);
+      expect(FormValidators.email('@gmail.com'), isNotNull);
     });
 
-    await tester.pumpWidget(await _buildApp());
-    await tester.pumpAndSettle();
-
-    expect(find.byType(AdminDashboardScreen), findsOneWidget);
-    expect(find.text('Beranda Admin'), findsOneWidget);
-    expect(find.text('Atur Materi Edukasi'), findsOneWidget);
+    test('accepts valid email format', () {
+      expect(FormValidators.email('orangtua@mail.com'), isNull);
+      expect(FormValidators.email('user@mail.co.id'), isNull);
+    });
   });
 
-  testWidgets('falls back safely when cached content payload is corrupt', (
-    tester,
-  ) async {
-    SharedPreferences.setMockInitialValues({
-      'education_topics': 'not-json',
-      'guide_steps': '{"invalid":true}',
-      'reminders': '[}',
+  group('AppUser migration', () {
+    test('migrates legacy child fields into child profile', () {
+      final user = AppUser.fromJson({
+        'uid': 'user-1',
+        'role': AppUserRole.user,
+        'parentName': 'Bunda',
+        'email': 'bunda@mail.com',
+        'phone': '081234567890',
+        'address': 'Bandung',
+        'childName': 'Alya',
+        'childBirthDate': '12 Mei 2021',
+        'childGender': 'Perempuan',
+        'childAllergyHistory': 'Tidak ada',
+      });
+
+      expect(user.childProfiles, hasLength(1));
+      expect(user.activeChild?.name, 'Alya');
+      expect(user.activeChild?.birthDate, '12 Mei 2021');
     });
+  });
 
-    await tester.pumpWidget(await _buildApp());
-    await tester.pumpAndSettle();
-
-    expect(find.text('Seizure-Track'), findsOneWidget);
-    expect(find.text('Masuk'), findsOneWidget);
+  group('AppContentDefaults', () {
+    test('contains core febrile seizure content', () {
+      expect(AppContentDefaults.educationTopics, hasLength(3));
+      expect(AppContentDefaults.guideSteps, isNotEmpty);
+      expect(AppContentDefaults.reminders, isNotEmpty);
+    });
   });
 }

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../models/app_user.dart';
 import '../../state/app_session.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/app_dialogs.dart';
 import '../../utils/app_feedback.dart';
 import '../../utils/app_picker_helpers.dart';
 import '../../utils/form_validators.dart';
@@ -91,22 +92,12 @@ class ManageChildrenScreen extends StatelessWidget {
 
   Future<void> _confirmDelete(BuildContext context, ChildProfile child) async {
     final session = AppSessionScope.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus data anak'),
-        content: Text('Hapus data ${child.name} dari akun ini?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
+    final confirmed = await AppDialogs.confirm(
+      context,
+      title: 'Hapus data anak',
+      message: 'Hapus data ${child.name} dari akun ini?',
+      confirmText: 'Hapus',
+      danger: true,
     );
     if (confirmed != true || !context.mounted) {
       return;

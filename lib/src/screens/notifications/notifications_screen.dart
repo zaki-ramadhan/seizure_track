@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../services/local_cache_service.dart';
 import '../../state/app_content_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_buttons.dart';
@@ -8,10 +9,31 @@ import '../../widgets/content_cards.dart';
 import '../dashboard/dashboard_screen.dart';
 import 'notification_history_screen.dart';
 
-class NotificationsScreen extends StatelessWidget {
+class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
   static const routeName = '/notifications';
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  bool _didMarkRead = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didMarkRead) {
+      return;
+    }
+    _didMarkRead = true;
+    final content = AppContentScope.of(context);
+    final reminderIds = content.primaryReminders
+        .map((item) => item.id)
+        .toList(growable: false);
+    LocalCacheService().markReminderIdsRead(reminderIds);
+  }
 
   @override
   Widget build(BuildContext context) {

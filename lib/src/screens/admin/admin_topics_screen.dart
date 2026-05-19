@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../data/app_content.dart';
 import '../../state/app_content_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/app_dialogs.dart';
+import '../../utils/app_feedback.dart';
 import '../../widgets/admin_shell.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_text_fields.dart';
@@ -52,24 +54,12 @@ class AdminTopicsScreen extends StatelessWidget {
 
   Future<void> _confirmDelete(BuildContext context, EducationTopic topic) async {
     final content = AppContentScope.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Hapus materi'),
-          content: Text('Hapus materi "${topic.tabLabel}" dari aplikasi pasien?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Batal'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Hapus'),
-            ),
-          ],
-        );
-      },
+    final confirmed = await AppDialogs.confirm(
+      context,
+      title: 'Hapus materi',
+      message: 'Hapus materi "${topic.tabLabel}" dari aplikasi pasien?',
+      confirmText: 'Hapus',
+      danger: true,
     );
 
     if (confirmed != true) {
@@ -77,18 +67,28 @@ class AdminTopicsScreen extends StatelessWidget {
     }
 
     await content.deleteEducationTopic(topic.id);
+    if (!context.mounted) {
+      return;
+    }
+    AppFeedback.success(context, 'Materi berhasil dihapus.');
   }
 
   Future<void> _showTopicForm(
     BuildContext context, {
     EducationTopic? topic,
   }) async {
-    await showModalBottomSheet<void>(
+    final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => _TopicFormSheet(topic: topic),
     );
+    if (saved == true && context.mounted) {
+      AppFeedback.success(
+        context,
+        topic == null ? 'Materi berhasil ditambahkan.' : 'Materi berhasil diperbarui.',
+      );
+    }
   }
 }
 
@@ -320,7 +320,6 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
 
     final topic = EducationTopic(
       id: widget.topic?.id ?? 'topic-${DateTime.now().microsecondsSinceEpoch}',
-      diseaseId: AppContentDefaults.diseases.first.id,
       tabLabel: _tabLabelController.text.trim(),
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim(),
@@ -332,7 +331,7 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
     if (!mounted) {
       return;
     }
-    Navigator.pop(context);
+    Navigator.pop(context, true);
   }
 
   @override

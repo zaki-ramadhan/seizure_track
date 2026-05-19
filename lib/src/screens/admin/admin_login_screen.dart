@@ -27,6 +27,17 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   bool _isSubmitting = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      AppFeedback.showQueuedIfAny(context);
+    });
+  }
+
+  @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
@@ -43,7 +54,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     });
 
     final session = AppSessionScope.of(context);
-    final success = await session.loginAdmin(
+    final message = await session.loginAdmin(
       email: _emailController.text,
       password: _passwordController.text,
     );
@@ -55,11 +66,12 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       _isSubmitting = false;
     });
 
-    if (!success) {
-      AppFeedback.error(context, 'Akun admin atau password tidak cocok.');
+    if (message != null) {
+      AppFeedback.error(context, message);
       return;
     }
 
+    AppFeedback.queueSuccess('Berhasil masuk ke panel admin.');
     Navigator.pushReplacementNamed(context, AdminDashboardScreen.routeName);
   }
 

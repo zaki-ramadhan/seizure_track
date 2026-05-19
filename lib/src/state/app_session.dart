@@ -1,13 +1,22 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../models/app_user.dart';
+import '../services/firebase/firebase_auth_service.dart';
+import '../services/firebase/firestore_user_service.dart';
 import '../services/local_cache_service.dart';
 
 enum SessionMode { user, admin }
 
 class AppSessionController extends ChangeNotifier {
-  AppSessionController(this._cacheService);
+  AppSessionController(
+    this._authService,
+    this._userService,
+    this._cacheService,
+  );
 
+  final FirebaseAuthService _authService;
+  final FirestoreUserService _userService;
   final LocalCacheService _cacheService;
   AppUser? _currentUser;
   bool _isInitialized = false;
@@ -33,18 +42,22 @@ class AppSessionController extends ChangeNotifier {
   String get childBirthDate => activeChild?.birthDate ?? '';
   String get childGender => activeChild?.gender ?? '';
   String get childAllergyHistory => activeChild?.allergyHistory ?? '';
+
   Future<void> load() async {
     try {
-      final activeEmail = await _cacheService.getActiveEmail();
-      final activeMode = await _cacheService.getActiveSessionMode();
-      if (activeMode == 'admin') {
-        _sessionMode = SessionMode.admin;
-        _currentUser = await _getAdminUser();
-      } else if (activeEmail != null) {
-        _sessionMode = SessionMode.user;
-        _currentUser = await _cacheService.getUserByEmail(activeEmail);
+      final authUser = _authService.currentUser;
+      if (authUser == null) {
+        await _cacheService.clearActiveSession();
+        _currentUser = null;
+        _sessionMode = null;
+      } else {
+        final readyUser = await _authService.ensureFreshSession(authUser);
+        _currentUser = await _loadProfileForAuthUser(readyUser);
+        _sessionMode = _currentUser!.isAdmin ? SessionMode.admin : SessionMode.user;
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('AppSessionController.load failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       await _cacheService.clearActiveSession();
       _currentUser = null;
       _sessionMode = null;
@@ -61,75 +74,106 @@ class AppSessionController extends ChangeNotifier {
     required String phone,
     required String address,
   }) async {
-    final normalizedEmail = email.trim().toLowerCase();
-    final existingUser = await _cacheService.getUserByEmail(normalizedEmail);
-    if (existingUser != null) {
-      return 'Email sudah terdaftar. Silakan masuk atau gunakan email lain.';
-    }
+    try {
+      final credential = await _authService.register(
+        email: email,
+        password: password,
+      );
+      final authUser = credential.user;
+      if (authUser == null) {
+        return 'Akun gagal dibuat. Silakan coba lagi.';
+      }
+      final readyUser = await _authService.ensureFreshSession(authUser);
 
-    final firstChild = ChildProfile(
-      id: _buildChildId(),
-      name: childName.trim(),
-    );
-    final user = AppUser(
-      parentName: parentName.trim(),
-      email: normalizedEmail,
-      password: password.trim(),
-      phone: phone.trim(),
-      address: address.trim(),
-      childProfiles: [firstChild],
-      activeChildId: firstChild.id,
-    );
-    await _cacheService.saveUser(user);
-    await _cacheService.saveActiveEmail(user.email);
-    await _cacheService.saveActiveSessionMode('user');
-    _currentUser = user;
-    _sessionMode = SessionMode.user;
-    notifyListeners();
-    return null;
+      final firstChild = ChildProfile(
+        id: _buildChildId(),
+        name: childName.trim(),
+      );
+      final user = await _userService.upsertFromAuthUser(
+        readyUser,
+        role: AppUserRole.user,
+        parentName: parentName,
+        phone: phone,
+        address: address,
+        childProfiles: [firstChild],
+        activeChildId: firstChild.id,
+      );
+      _currentUser = user;
+      _sessionMode = SessionMode.user;
+      notifyListeners();
+      return null;
+    } on FirebaseAuthException catch (error) {
+      return _mapAuthError(error, registerFlow: true);
+    } on FirebaseException catch (error) {
+      return _mapBackendError(error, registerFlow: true);
+    } catch (error, stackTrace) {
+      debugPrint('AppSessionController.register failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return 'Terjadi kendala saat membuat akun. Silakan coba lagi.';
+    }
   }
 
-  Future<bool> login({required String email, required String password}) async {
-    final storedUser = await _cacheService.getUserByEmail(email);
-    if (storedUser == null) {
-      return false;
+  Future<String?> login({required String email, required String password}) async {
+    try {
+      final credential = await _authService.signIn(email: email, password: password);
+      final authUser = credential.user;
+      if (authUser == null) {
+        return 'Login gagal. Akun tidak ditemukan.';
+      }
+      final readyUser = await _authService.ensureFreshSession(authUser);
+      final profile = await _loadProfileForAuthUser(readyUser);
+      if (profile.isAdmin) {
+        await _authService.signOut();
+        return 'Akun ini terdaftar sebagai admin. Gunakan halaman masuk admin.';
+      }
+      _currentUser = profile;
+      _sessionMode = SessionMode.user;
+      notifyListeners();
+      return null;
+    } on FirebaseAuthException catch (error) {
+      return _mapLoginAuthError(error);
+    } on FirebaseException catch (error) {
+      return _mapBackendError(error);
+    } catch (error, stackTrace) {
+      debugPrint('AppSessionController.login failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return 'Login gagal. Silakan coba lagi.';
     }
-
-    final isMatch =
-        storedUser.email.trim().toLowerCase() == email.trim().toLowerCase() &&
-        storedUser.password == password.trim();
-    if (!isMatch) {
-      return false;
-    }
-
-    await _cacheService.saveActiveEmail(storedUser.email);
-    await _cacheService.saveActiveSessionMode('user');
-    _currentUser = storedUser;
-    _sessionMode = SessionMode.user;
-    notifyListeners();
-    return true;
   }
 
-  Future<bool> loginAdmin({
+  Future<String?> loginAdmin({
     required String email,
     required String password,
   }) async {
-    final adminUser = await _getAdminUser();
-    final normalizedEmail = email.trim().toLowerCase();
-    if (normalizedEmail != adminUser.email.trim().toLowerCase() ||
-        password.trim() != adminUser.password.trim()) {
-      return false;
+    try {
+      final credential = await _authService.signIn(email: email, password: password);
+      final authUser = credential.user;
+      if (authUser == null) {
+        return 'Login admin gagal. Akun tidak ditemukan.';
+      }
+      final readyUser = await _authService.ensureFreshSession(authUser);
+      final profile = await _loadProfileForAuthUser(readyUser);
+      if (!profile.isAdmin) {
+        await _authService.signOut();
+        return 'Akun ini bukan akun admin.';
+      }
+      _currentUser = profile;
+      _sessionMode = SessionMode.admin;
+      notifyListeners();
+      return null;
+    } on FirebaseAuthException catch (error) {
+      return _mapLoginAuthError(error, admin: true);
+    } on FirebaseException catch (error) {
+      return _mapBackendError(error, admin: true);
+    } catch (error, stackTrace) {
+      debugPrint('AppSessionController.loginAdmin failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return 'Login admin gagal. Silakan coba lagi.';
     }
-
-    await _cacheService.saveActiveEmail(adminUser.email);
-    await _cacheService.saveActiveSessionMode('admin');
-    _currentUser = adminUser;
-    _sessionMode = SessionMode.admin;
-    notifyListeners();
-    return true;
   }
 
   Future<void> logout() async {
+    await _authService.signOut();
     await _cacheService.clearActiveSession();
     _currentUser = null;
     _sessionMode = null;
@@ -148,27 +192,27 @@ class AppSessionController extends ChangeNotifier {
     }
 
     final normalizedEmail = email.trim().toLowerCase();
-    final existingUser = await _cacheService.getUserByEmail(normalizedEmail);
-    if (existingUser != null &&
-        existingUser.email.trim().toLowerCase() !=
-            current.email.trim().toLowerCase()) {
-      return 'Email sudah dipakai akun lain.';
+    if (normalizedEmail != current.email.trim().toLowerCase()) {
+      return 'Perubahan email belum diaktifkan di aplikasi. Gunakan email yang saat ini terdaftar.';
     }
 
-    final updated = current.copyWith(
-      parentName: parentName.trim(),
-      email: normalizedEmail,
-      phone: phone.trim(),
-      address: address.trim(),
-    );
-
-    await _cacheService.saveUser(updated, previousEmail: current.email);
-    await _cacheService.saveActiveEmail(updated.email);
-    await _cacheService.saveActiveSessionMode('user');
-    _currentUser = updated;
-    _sessionMode = SessionMode.user;
-    notifyListeners();
-    return null;
+    try {
+      final updated = current.copyWith(
+        parentName: parentName.trim(),
+        email: normalizedEmail,
+        phone: phone.trim(),
+        address: address.trim(),
+      );
+      await _userService.updateUser(updated);
+      _currentUser = updated;
+      _sessionMode = SessionMode.user;
+      notifyListeners();
+      return null;
+    } on FirebaseAuthException catch (error) {
+      return _mapProfileError(error);
+    } catch (_) {
+      return 'Profil gagal diperbarui. Silakan coba lagi.';
+    }
   }
 
   Future<String?> addChild({
@@ -188,9 +232,8 @@ class AppSessionController extends ChangeNotifier {
       gender: gender.trim(),
       allergyHistory: allergyHistory.trim(),
     );
-    final updatedChildren = [...current.childProfiles, child];
     final updated = current.copyWith(
-      childProfiles: updatedChildren,
+      childProfiles: [...current.childProfiles, child],
       activeChildId: child.id,
     );
     await _persistCurrentUser(updated);
@@ -260,71 +303,179 @@ class AppSessionController extends ChangeNotifier {
     required String adminName,
     required String email,
   }) async {
-    final current = await _getAdminUser();
-    final updated = current.copyWith(
-      parentName: adminName.trim(),
-      email: email.trim().toLowerCase(),
-      address: 'Panel Admin Lokal',
-      phone: '-',
-      childProfiles: const [],
-      activeChildId: null,
-    );
-    await _cacheService.saveAdminUser(updated);
-    await _cacheService.saveActiveEmail(updated.email);
-    _currentUser = updated;
-    _sessionMode = SessionMode.admin;
-    notifyListeners();
-    return null;
+    final current = _currentUser;
+    if (current == null) {
+      return 'Sesi admin tidak ditemukan.';
+    }
+
+    final normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail != current.email.trim().toLowerCase()) {
+      return 'Perubahan email admin belum diaktifkan di aplikasi.';
+    }
+
+    try {
+      final updated = current.copyWith(
+        parentName: adminName.trim(),
+        email: normalizedEmail,
+        phone: '-',
+        address: 'Panel Admin Lokal',
+      );
+      await _userService.updateUser(updated);
+      _currentUser = updated;
+      _sessionMode = SessionMode.admin;
+      notifyListeners();
+      return null;
+    } on FirebaseAuthException catch (error) {
+      return _mapProfileError(error);
+    } catch (_) {
+      return 'Akun admin gagal diperbarui. Silakan coba lagi.';
+    }
   }
 
   Future<bool> changePassword({
     required String currentPassword,
     required String newPassword,
   }) async {
-    final current = _currentUser;
-    if (current == null || current.password != currentPassword.trim()) {
+    try {
+      await _authService.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+      return true;
+    } on FirebaseAuthException {
+      return false;
+    } catch (_) {
       return false;
     }
-
-    final updated = current.copyWith(password: newPassword.trim());
-    if (isAdmin) {
-      await _cacheService.saveAdminUser(updated);
-    } else {
-      await _cacheService.saveUser(updated, previousEmail: current.email);
-    }
-    _currentUser = updated;
-    _sessionMode = isAdmin ? SessionMode.admin : SessionMode.user;
-    notifyListeners();
-    return true;
   }
 
   Future<void> _persistCurrentUser(AppUser user) async {
-    await _cacheService.saveUser(user, previousEmail: _currentUser?.email);
-    await _cacheService.saveActiveEmail(user.email);
-    await _cacheService.saveActiveSessionMode('user');
+    await _userService.updateUser(user);
     _currentUser = user;
-    _sessionMode = SessionMode.user;
+    _sessionMode = user.isAdmin ? SessionMode.admin : SessionMode.user;
     notifyListeners();
   }
 
-  Future<AppUser> _getAdminUser() async {
-    final stored = await _cacheService.getAdminUser();
-    if (stored != null) {
-      return stored;
+  Future<AppUser> _loadProfileForAuthUser(User authUser) async {
+    try {
+      return await _resolveProfileForAuthUser(authUser);
+    } on FirebaseException catch (error, stackTrace) {
+      debugPrint(
+        'AppSessionController._loadProfileForAuthUser first attempt failed for ${authUser.uid}: ${error.code} ${error.message}',
+      );
+      debugPrintStack(stackTrace: stackTrace);
+      final refreshedUser = await _authService.ensureFreshSession(authUser);
+      return _resolveProfileForAuthUser(refreshedUser);
     }
-    final fallback = _buildDefaultAdminUser();
-    await _cacheService.saveAdminUser(fallback);
-    return fallback;
   }
 
-  AppUser _buildDefaultAdminUser() {
-    return const AppUser(
-      parentName: 'Admin Konten',
-      email: 'admin@seizuretrack.local',
-      password: 'admin12345',
-      phone: '-',
-      address: 'Panel Admin Lokal',
+  Future<AppUser> _resolveProfileForAuthUser(User authUser) async {
+    final existing = await _userService.getUserById(authUser.uid);
+    if (existing != null) {
+      final normalizedEmail =
+          authUser.email?.trim().toLowerCase() ?? existing.email;
+      if (normalizedEmail != existing.email) {
+        final synced = existing.copyWith(email: normalizedEmail);
+        await _userService.updateUser(synced);
+        return synced;
+      }
+      return existing;
+    }
+
+    return _userService.upsertFromAuthUser(
+      authUser,
+      role: AppUserRole.user,
+      parentName: authUser.displayName ?? '',
+      phone: '',
+      address: '',
     );
+  }
+
+  String _mapAuthError(FirebaseAuthException error, {bool registerFlow = false}) {
+    switch (error.code) {
+      case 'email-already-in-use':
+        return 'Email sudah terdaftar. Silakan masuk atau gunakan email lain.';
+      case 'invalid-email':
+        return 'Format email tidak valid.';
+      case 'weak-password':
+        return 'Password terlalu lemah. Gunakan minimal 8 karakter.';
+      case 'network-request-failed':
+        return 'Koneksi internet bermasalah. Coba lagi.';
+      case 'too-many-requests':
+        return 'Terlalu banyak percobaan. Coba beberapa saat lagi.';
+      default:
+        return registerFlow
+            ? 'Pendaftaran gagal. Silakan coba lagi.'
+            : 'Login gagal. Silakan coba lagi.';
+    }
+  }
+
+  String _mapLoginAuthError(
+    FirebaseAuthException error, {
+    bool admin = false,
+  }) {
+    switch (error.code) {
+      case 'invalid-email':
+        return 'Format email tidak valid.';
+      case 'invalid-credential':
+      case 'invalid-login-credentials':
+      case 'wrong-password':
+      case 'user-not-found':
+        return admin
+            ? 'Email admin atau password tidak cocok.'
+            : 'Email atau password tidak cocok.';
+      case 'user-disabled':
+        return 'Akun ini dinonaktifkan.';
+      case 'network-request-failed':
+        return 'Koneksi internet bermasalah. Coba lagi.';
+      case 'too-many-requests':
+        return 'Terlalu banyak percobaan. Coba beberapa saat lagi.';
+      case 'operation-not-allowed':
+        return 'Login email/password belum diaktifkan di Firebase Authentication.';
+      default:
+        return admin
+            ? 'Login admin gagal. Silakan coba lagi.'
+            : 'Login gagal. Silakan coba lagi.';
+    }
+  }
+
+  String _mapBackendError(
+    FirebaseException error, {
+    bool registerFlow = false,
+    bool admin = false,
+  }) {
+    switch (error.code) {
+      case 'permission-denied':
+        return 'Akses database ditolak. Cek Firestore rules dan role akun.';
+      case 'unavailable':
+        return 'Database sedang tidak tersedia. Coba lagi beberapa saat.';
+      case 'failed-precondition':
+        return 'Cloud Firestore belum siap. Pastikan database sudah dibuat di Firebase Console.';
+      case 'not-found':
+        return 'Data backend yang dibutuhkan belum ditemukan.';
+      default:
+        if (registerFlow) {
+          return 'Akun berhasil dibuat di Auth, tetapi data pengguna gagal disimpan ke database.';
+        }
+        return admin
+            ? 'Login admin berhasil ke Auth, tetapi data admin gagal dibaca dari database.'
+            : 'Login berhasil ke Auth, tetapi data pengguna gagal dibaca dari database.';
+    }
+  }
+
+  String _mapProfileError(FirebaseAuthException error) {
+    switch (error.code) {
+      case 'email-already-in-use':
+        return 'Email sudah dipakai akun lain.';
+      case 'invalid-email':
+        return 'Format email tidak valid.';
+      case 'requires-recent-login':
+        return 'Untuk mengubah email, silakan login ulang terlebih dahulu.';
+      case 'network-request-failed':
+        return 'Koneksi internet bermasalah. Coba lagi.';
+      default:
+        return 'Perubahan profil belum bisa disimpan. Silakan coba lagi.';
+    }
   }
 
   String _buildChildId() => 'child-${DateTime.now().millisecondsSinceEpoch}';

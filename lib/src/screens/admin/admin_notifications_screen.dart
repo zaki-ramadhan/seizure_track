@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../../data/app_content.dart';
 import '../../state/app_content_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/app_dialogs.dart';
+import '../../utils/app_feedback.dart';
 import '../../utils/app_picker_helpers.dart';
 import '../../widgets/admin_shell.dart';
 import '../../widgets/app_buttons.dart';
@@ -58,34 +60,28 @@ class AdminNotificationsScreen extends StatelessWidget {
     BuildContext context, {
     ReminderItem? item,
   }) async {
-    await showModalBottomSheet<void>(
+    final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => _ReminderFormSheet(item: item),
     );
+    if (saved == true && context.mounted) {
+      AppFeedback.success(
+        context,
+        item == null ? 'Pesan berhasil ditambahkan.' : 'Pesan berhasil diperbarui.',
+      );
+    }
   }
 
   Future<void> _confirmDelete(BuildContext context, ReminderItem item) async {
     final content = AppContentScope.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Hapus pesan'),
-          content: Text('Hapus "${item.title}" dari daftar pasien?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Batal'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Hapus'),
-            ),
-          ],
-        );
-      },
+    final confirmed = await AppDialogs.confirm(
+      context,
+      title: 'Hapus pesan',
+      message: 'Hapus "${item.title}" dari daftar pasien?',
+      confirmText: 'Hapus',
+      danger: true,
     );
 
     if (confirmed != true) {
@@ -93,6 +89,10 @@ class AdminNotificationsScreen extends StatelessWidget {
     }
 
     await content.deleteReminder(item.id);
+    if (!context.mounted) {
+      return;
+    }
+    AppFeedback.success(context, 'Pesan berhasil dihapus.');
   }
 }
 
@@ -272,7 +272,6 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
     final content = AppContentScope.of(context);
     final reminder = ReminderItem(
       id: widget.item?.id ?? 'reminder-${DateTime.now().microsecondsSinceEpoch}',
-      diseaseId: AppContentDefaults.diseases.first.id,
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim(),
       timeLabel: _timeController.text.trim(),
@@ -283,7 +282,7 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
     if (!mounted) {
       return;
     }
-    Navigator.pop(context);
+    Navigator.pop(context, true);
   }
 
   @override

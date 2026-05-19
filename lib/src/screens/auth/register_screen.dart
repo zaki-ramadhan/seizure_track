@@ -73,6 +73,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       AppFeedback.error(context, message);
       return;
     }
+    AppFeedback.queueSuccess('Pendaftaran berhasil.');
     Navigator.pushReplacementNamed(context, DashboardScreen.routeName);
   }
 
@@ -104,7 +105,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 children: [
                   AppTextField(
                     label: 'Nama orang tua',
-                    hintText: 'Ayah / Bunda',
+                    hintText: 'Nama lengkap orang tua',
                     controller: _parentNameController,
                     textInputAction: TextInputAction.next,
                     isRequired: true,
@@ -117,7 +118,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const SizedBox(height: 16),
                   AppTextField(
                     label: 'Email',
-                    hintText: 'orangtua@mail.com',
+                    hintText: 'Masukkan email',
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
@@ -141,7 +142,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const SizedBox(height: 16),
                   AppTextField(
                     label: 'No. HP',
-                    hintText: '08xx-xxxx-xxxx',
+                    hintText: '0812XXXXXXXX',
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
                     textInputAction: TextInputAction.next,

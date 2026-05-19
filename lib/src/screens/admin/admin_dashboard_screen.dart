@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../state/app_content_controller.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/app_feedback.dart';
 import '../../widgets/admin_shell.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/content_cards.dart';
@@ -9,10 +10,26 @@ import 'admin_guides_screen.dart';
 import 'admin_notifications_screen.dart';
 import 'admin_topics_screen.dart';
 
-class AdminDashboardScreen extends StatelessWidget {
+class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
 
   static const routeName = '/admin';
+
+  @override
+  State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
+}
+
+class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      AppFeedback.showQueuedIfAny(context);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
