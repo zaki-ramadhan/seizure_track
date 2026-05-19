@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../state/app_session.dart';
 import '../../widgets/app_buttons.dart';
+import '../admin/admin_dashboard_screen.dart';
+import '../admin/admin_login_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
@@ -11,6 +13,7 @@ class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
   static const routeName = '/';
+  static const _heroImagePath = 'assets/img/starter img.png';
 
   @override
   Widget build(BuildContext context) {
@@ -19,12 +22,12 @@ class WelcomeScreen extends StatelessWidget {
       body: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
             colors: [
-              AppColors.secondary,
-              AppColors.primary,
-              AppColors.primaryDark,
+              AppColors.starterAccent,
+              AppColors.starterPrimary,
+              AppColors.starterSecondary,
             ],
           ),
         ),
@@ -35,20 +38,13 @@ class WelcomeScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Spacer(),
-                Container(
-                  width: 124,
-                  height: 124,
-                  margin: const EdgeInsets.only(bottom: 24),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Icon(
-                    Icons.health_and_safety_rounded,
-                    size: 62,
-                    color: AppColors.primary,
-                  ),
+                Image.asset(
+                  _heroImagePath,
+                  width: 164,
+                  height: 164,
+                  fit: BoxFit.contain,
                 ),
+                const SizedBox(height: 24),
                 Text(
                   'Seizure-Track',
                   textAlign: TextAlign.center,
@@ -68,10 +64,13 @@ class WelcomeScreen extends StatelessWidget {
                 const Spacer(),
                 AppPrimaryButton(
                   label: session.isLoggedIn ? 'Lanjutkan' : 'Masuk',
+                  backgroundColor: AppColors.primaryDark,
                   onPressed: () {
                     Navigator.pushNamed(
                       context,
-                      session.isLoggedIn
+                      session.isAdmin
+                          ? AdminDashboardScreen.routeName
+                          : session.isLoggedIn
                           ? DashboardScreen.routeName
                           : LoginScreen.routeName,
                     );
@@ -80,11 +79,23 @@ class WelcomeScreen extends StatelessWidget {
                 const SizedBox(height: 12),
                 AppSecondaryButton(
                   label: 'Daftar',
+                  foregroundColor: AppColors.secondary,
+                  borderColor: Color(0xFFD7EEF3),
                   onPressed: () {
                     Navigator.pushNamed(context, RegisterScreen.routeName);
                   },
                 ),
                 const SizedBox(height: 16),
+                TextButton(
+                  onPressed: () {
+                    Navigator.pushNamed(context, AdminLoginScreen.routeName);
+                  },
+                  child: const Text(
+                    'Masuk sebagai admin',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+                const SizedBox(height: 4),
                 TextButton(
                   onPressed: () {
                     Navigator.pushReplacementNamed(

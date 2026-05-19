@@ -1,5 +1,7 @@
 class IncidentRecord {
   const IncidentRecord({
+    required this.childId,
+    required this.childName,
     required this.date,
     required this.time,
     required this.duration,
@@ -8,6 +10,8 @@ class IncidentRecord {
     required this.notes,
   });
 
+  final String childId;
+  final String childName;
   final String date;
   final String time;
   final String duration;
@@ -17,6 +21,8 @@ class IncidentRecord {
 
   Map<String, dynamic> toJson() {
     return {
+      'childId': childId,
+      'childName': childName,
       'date': date,
       'time': time,
       'duration': duration,
@@ -28,6 +34,8 @@ class IncidentRecord {
 
   factory IncidentRecord.fromJson(Map<String, dynamic> json) {
     return IncidentRecord(
+      childId: json['childId'] as String? ?? '',
+      childName: json['childName'] as String? ?? '',
       date: json['date'] as String? ?? '',
       time: json['time'] as String? ?? '',
       duration: json['duration'] as String? ?? '',

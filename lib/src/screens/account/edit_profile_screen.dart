@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../state/app_session.dart';
+import '../../utils/app_feedback.dart';
 import '../../utils/form_validators.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_shell.dart';
@@ -22,7 +23,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _emailController;
   late final TextEditingController _phoneController;
   late final TextEditingController _addressController;
-  late final TextEditingController _childNameController;
   bool _isInitialized = false;
   bool _isSubmitting = false;
 
@@ -33,7 +33,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _emailController = TextEditingController();
     _phoneController = TextEditingController();
     _addressController = TextEditingController();
-    _childNameController = TextEditingController();
   }
 
   @override
@@ -47,7 +46,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _emailController.text = session.email;
     _phoneController.text = session.phone;
     _addressController.text = session.address;
-    _childNameController.text = session.childName;
     _isInitialized = true;
   }
 
@@ -57,7 +55,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
-    _childNameController.dispose();
     super.dispose();
   }
 
@@ -74,7 +71,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final message = await session.updateProfile(
       parentName: _parentNameController.text,
       email: _emailController.text,
-      childName: _childNameController.text,
       phone: _phoneController.text,
       address: _addressController.text,
     );
@@ -85,14 +81,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _isSubmitting = false;
     });
     if (message != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      AppFeedback.error(context, message);
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Profil berhasil diperbarui.')),
-    );
+    AppFeedback.success(context, 'Profil berhasil diperbarui.');
     Navigator.pop(context);
   }
 
@@ -151,22 +143,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     hintText: 'Alamat domisili',
                     controller: _addressController,
                     maxLines: 2,
-                    textInputAction: TextInputAction.next,
+                    textInputAction: TextInputAction.done,
                     isRequired: true,
                     prefixIcon: const Icon(Icons.home_outlined),
                     validator: (value) =>
                         FormValidators.requiredField(value, label: 'Alamat'),
-                  ),
-                  const SizedBox(height: 16),
-                  AppTextField(
-                    label: 'Nama anak',
-                    hintText: 'Nama lengkap anak',
-                    controller: _childNameController,
-                    textInputAction: TextInputAction.done,
-                    isRequired: true,
-                    prefixIcon: const Icon(Icons.child_care_outlined),
-                    validator: (value) =>
-                        FormValidators.requiredField(value, label: 'Nama anak'),
                   ),
                 ],
               ),

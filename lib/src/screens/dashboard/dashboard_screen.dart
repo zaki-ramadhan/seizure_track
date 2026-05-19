@@ -14,6 +14,7 @@ class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
   static const routeName = '/dashboard';
+  static const _heroImagePath = 'assets/img/parent-child.png';
 
   @override
   Widget build(BuildContext context) {
@@ -58,19 +59,30 @@ class DashboardScreen extends StatelessWidget {
         children: [
           HeroInfoCard(
             title: 'Selamat datang,\n${session.parentName}',
+            titleStyle: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              height: 1.2,
+            ),
             description:
                 'Tetap tenang dan sigap saat anak mengalami kejang demam dengan panduan yang terstruktur.',
-            child: Container(
-              width: 96,
-              height: 112,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: const Icon(
-                Icons.family_restroom_rounded,
-                size: 52,
-                color: Colors.white,
+            child: SizedBox(
+              width: 152,
+              height: 156,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    right: -10,
+                    bottom: -25,
+                    child: Image.asset(
+                      _heroImagePath,
+                      width: 180,
+                      height: 180,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

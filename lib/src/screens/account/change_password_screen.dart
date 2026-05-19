@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../state/app_session.dart';
+import '../../utils/app_feedback.dart';
 import '../../utils/form_validators.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_shell.dart';
@@ -52,15 +53,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       _isSubmitting = false;
     });
     if (!success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password saat ini tidak cocok.')),
-      );
+      AppFeedback.error(context, 'Password saat ini tidak cocok.');
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Password berhasil diperbarui.')),
-    );
+    AppFeedback.success(context, 'Password berhasil diperbarui.');
     Navigator.pop(context);
   }
 

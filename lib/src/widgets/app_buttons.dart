@@ -9,6 +9,8 @@ class AppPrimaryButton extends StatelessWidget {
     this.icon,
     this.isLoading = false,
     this.loadingLabel,
+    this.backgroundColor = AppColors.primary,
+    this.foregroundColor = Colors.white,
     super.key,
   });
 
@@ -17,6 +19,8 @@ class AppPrimaryButton extends StatelessWidget {
   final IconData? icon;
   final bool isLoading;
   final String? loadingLabel;
+  final Color backgroundColor;
+  final Color foregroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +33,7 @@ class AppPrimaryButton extends StatelessWidget {
           loadingLabel: loadingLabel,
           icon: icon,
           isLoading: isLoading,
-          foregroundColor: Colors.white,
+          foregroundColor: foregroundColor,
         ),
       ),
     );
@@ -37,9 +41,9 @@ class AppPrimaryButton extends StatelessWidget {
 
   ButtonStyle _primaryStyle() {
     return ElevatedButton.styleFrom(
-      backgroundColor: AppColors.primary,
-      foregroundColor: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      backgroundColor: backgroundColor,
+      foregroundColor: foregroundColor,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
   }
@@ -52,6 +56,9 @@ class AppSecondaryButton extends StatelessWidget {
     this.icon,
     this.isLoading = false,
     this.loadingLabel,
+    this.foregroundColor = AppColors.primary,
+    this.borderColor = AppColors.border,
+    this.backgroundColor = AppColors.surface,
     super.key,
   });
 
@@ -60,6 +67,9 @@ class AppSecondaryButton extends StatelessWidget {
   final IconData? icon;
   final bool isLoading;
   final String? loadingLabel;
+  final Color foregroundColor;
+  final Color borderColor;
+  final Color backgroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +82,7 @@ class AppSecondaryButton extends StatelessWidget {
           loadingLabel: loadingLabel,
           icon: icon,
           isLoading: isLoading,
-          foregroundColor: AppColors.primary,
+          foregroundColor: foregroundColor,
         ),
       ),
     );
@@ -80,10 +90,10 @@ class AppSecondaryButton extends StatelessWidget {
 
   ButtonStyle _secondaryStyle() {
     return OutlinedButton.styleFrom(
-      foregroundColor: AppColors.primary,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      side: const BorderSide(color: AppColors.border),
-      backgroundColor: AppColors.surface,
+      foregroundColor: foregroundColor,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+      side: BorderSide(color: borderColor),
+      backgroundColor: backgroundColor,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     );
   }
@@ -141,6 +151,7 @@ class _ButtonContent extends StatelessWidget {
           Text(
             effectiveLabel,
             style: TextStyle(
+              fontSize: 17,
               fontWeight: FontWeight.w700,
               color: foregroundColor,
             ),

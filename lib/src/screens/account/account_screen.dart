@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../auth/welcome_screen.dart';
+import '../../state/app_content_controller.dart';
 import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
+import 'manage_children_screen.dart';
 import '../../state/app_session.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_shell.dart';
@@ -32,6 +34,9 @@ class AccountScreen extends StatelessWidget {
           _PreferenceSection(
             onEditProfile: () {
               Navigator.pushNamed(context, EditProfileScreen.routeName);
+            },
+            onManageChildren: () {
+              Navigator.pushNamed(context, ManageChildrenScreen.routeName);
             },
             onChangePassword: () {
               Navigator.pushNamed(context, ChangePasswordScreen.routeName);
@@ -171,13 +176,36 @@ class _ChildSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final activeChild = session.activeChild;
+    final childCount = session.childProfiles.length;
     return SectionCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _SectionTitle(title: 'Data Anak'),
+          Row(
+            children: [
+              const Expanded(child: _SectionTitle(title: 'Data Anak')),
+              TextButton(
+                onPressed: () {
+                  Navigator.pushNamed(context, ManageChildrenScreen.routeName);
+                },
+                child: const Text('Kelola'),
+              ),
+            ],
+          ),
           const SizedBox(height: 14),
+          _InfoRow(label: 'Jumlah Anak', value: '$childCount anak'),
+          const SizedBox(height: 12),
+          _InfoRow(
+            label: 'Anak Aktif',
+            value: activeChild?.name ?? 'Belum ada anak aktif',
+          ),
+          const SizedBox(height: 12),
           _InfoRow(label: 'Nama Anak', value: session.childName),
+          const SizedBox(height: 12),
+          _DiseaseListRow(
+            diseaseIds: session.childDiseaseIds,
+          ),
           const SizedBox(height: 12),
           _InfoRow(label: 'Tanggal Lahir', value: session.childBirthDate),
           const SizedBox(height: 12),
@@ -190,14 +218,78 @@ class _ChildSection extends StatelessWidget {
   }
 }
 
+class _DiseaseListRow extends StatelessWidget {
+  const _DiseaseListRow({required this.diseaseIds});
+
+  final List<String> diseaseIds;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = AppContentScope.of(context);
+    final labels = diseaseIds.isEmpty
+        ? ['Belum dipilih']
+        : diseaseIds.map((id) => content.diseaseById(id).name).toList();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 110,
+          child: Text(
+            'Penyakit',
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: labels
+                .map((label) => _MiniChip(label: label))
+                .toList(growable: false),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MiniChip extends StatelessWidget {
+  const _MiniChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          color: AppColors.primary,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
 class _PreferenceSection extends StatelessWidget {
   const _PreferenceSection({
     required this.onEditProfile,
+    required this.onManageChildren,
     required this.onChangePassword,
     required this.onLogout,
   });
 
   final VoidCallback onEditProfile;
+  final VoidCallback onManageChildren;
   final VoidCallback onChangePassword;
   final VoidCallback onLogout;
 
@@ -213,6 +305,12 @@ class _PreferenceSection extends StatelessWidget {
             icon: Icons.edit_outlined,
             title: 'Ubah profil',
             onTap: onEditProfile,
+          ),
+          const SizedBox(height: 10),
+          _ActionRow(
+            icon: Icons.groups_rounded,
+            title: 'Kelola data anak',
+            onTap: onManageChildren,
           ),
           const SizedBox(height: 10),
           _ActionRow(

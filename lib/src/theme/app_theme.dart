@@ -24,27 +24,27 @@ class AppTheme {
         .copyWith(
           bodyMedium: base.textTheme.bodyMedium?.copyWith(
             fontFamily: 'Inter',
-            fontSize: 16,
+            fontSize: 15,
             color: AppColors.textPrimary,
           ),
           bodyLarge: base.textTheme.bodyLarge?.copyWith(
             fontFamily: 'Inter',
-            fontSize: 17,
+            fontSize: 16,
             color: AppColors.textPrimary,
           ),
           titleSmall: base.textTheme.titleSmall?.copyWith(
             fontFamily: 'Inter',
-            fontSize: 16,
+            fontSize: 15,
             color: AppColors.textPrimary,
           ),
           titleMedium: base.textTheme.titleMedium?.copyWith(
             fontFamily: 'Inter',
-            fontSize: 18,
+            fontSize: 17,
             color: AppColors.textPrimary,
           ),
           labelLarge: base.textTheme.labelLarge?.copyWith(
             fontFamily: 'Inter',
-            fontSize: 15,
+            fontSize: 14,
             color: AppColors.textPrimary,
           ),
         );

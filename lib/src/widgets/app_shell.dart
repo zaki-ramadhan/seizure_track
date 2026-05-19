@@ -54,6 +54,7 @@ class AppShell extends StatelessWidget {
         title: Text(
           title,
           style: const TextStyle(
+            fontSize: 18,
             fontWeight: FontWeight.w600,
             color: Colors.white,
           ),
@@ -73,27 +74,53 @@ class AppShell extends StatelessWidget {
           ? null
           : BottomNavigationBar(
               currentIndex: bottomTab!.index,
+              selectedItemColor: AppColors.primary,
+              unselectedItemColor: AppColors.textSecondary,
+              selectedFontSize: 12,
+              unselectedFontSize: 12,
+              selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w800),
+              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
               onTap: (index) =>
                   _onBottomTap(context, AppBottomTab.values[index]),
-              items: const [
+              items: [
                 BottomNavigationBarItem(
-                  icon: Icon(Icons.home_filled, size: 30),
+                  icon: _InactiveNavIcon(icon: Icons.home_outlined),
+                  activeIcon: _ActiveNavIcon(
+                    icon: Icons.home_filled,
+                    color: AppColors.primary,
+                  ),
                   label: 'Beranda',
                 ),
                 BottomNavigationBarItem(
-                  icon: Icon(Icons.menu_book_rounded, size: 30),
+                  icon: _InactiveNavIcon(icon: Icons.menu_book_outlined),
+                  activeIcon: _ActiveNavIcon(
+                    icon: Icons.menu_book_rounded,
+                    color: AppColors.primary,
+                  ),
                   label: 'Edukasi',
                 ),
                 BottomNavigationBarItem(
-                  icon: Icon(Icons.receipt_long_rounded, size: 30),
+                  icon: _InactiveNavIcon(icon: Icons.receipt_long_outlined),
+                  activeIcon: _ActiveNavIcon(
+                    icon: Icons.receipt_long_rounded,
+                    color: AppColors.primary,
+                  ),
                   label: 'Catatan',
                 ),
                 BottomNavigationBarItem(
-                  icon: Icon(Icons.notifications_none_rounded, size: 30),
+                  icon: _InactiveNavIcon(icon: Icons.notifications_outlined),
+                  activeIcon: _ActiveNavIcon(
+                    icon: Icons.notifications_rounded,
+                    color: AppColors.primary,
+                  ),
                   label: 'Notifikasi',
                 ),
                 BottomNavigationBarItem(
-                  icon: Icon(Icons.person_outline_rounded, size: 30),
+                  icon: _InactiveNavIcon(icon: Icons.person_outline_rounded),
+                  activeIcon: _ActiveNavIcon(
+                    icon: Icons.person_rounded,
+                    color: AppColors.primary,
+                  ),
                   label: 'Akun',
                 ),
               ],
@@ -130,5 +157,35 @@ class AppShell extends StatelessWidget {
     };
 
     Navigator.pushReplacementNamed(context, routeName);
+  }
+}
+
+class _ActiveNavIcon extends StatelessWidget {
+  const _ActiveNavIcon({required this.icon, required this.color});
+
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Icon(icon, size: 27, color: color),
+    );
+  }
+}
+
+class _InactiveNavIcon extends StatelessWidget {
+  const _InactiveNavIcon({required this.icon});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Icon(icon, size: 26, color: AppColors.textSecondary);
   }
 }

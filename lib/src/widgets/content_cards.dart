@@ -2,18 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../data/app_content.dart';
 import '../theme/app_colors.dart';
-
 class HeroInfoCard extends StatelessWidget {
   const HeroInfoCard({
     required this.title,
     required this.description,
     required this.child,
+    this.titleStyle,
     super.key,
   });
 
   final String title;
   final String description;
   final Widget child;
+  final TextStyle? titleStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -36,10 +37,12 @@ class HeroInfoCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style:
+                      titleStyle ??
+                      Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                      ),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -59,57 +62,79 @@ class HeroInfoCard extends StatelessWidget {
   }
 }
 
-class FeatureMenuCard extends StatelessWidget {
+class FeatureMenuCard extends StatefulWidget {
   const FeatureMenuCard({required this.item, required this.onTap, super.key});
 
   final FeatureItem item;
   final VoidCallback onTap;
 
   @override
+  State<FeatureMenuCard> createState() => _FeatureMenuCardState();
+}
+
+class _FeatureMenuCardState extends State<FeatureMenuCard> {
+  bool _isPressed = false;
+
+  @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Ink(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: AppColors.textSecondary.withValues(alpha: 0.22),
-            width: 1.4,
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0A17324D),
-              blurRadius: 10,
-              offset: Offset(0, 4),
-            ),
-          ],
+    final item = widget.item;
+
+    return Material(
+      color: _isPressed
+          ? item.tint.withValues(alpha: 0.06)
+          : AppColors.surface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: _isPressed
+              ? item.tint.withValues(alpha: 0.42)
+              : AppColors.textSecondary.withValues(alpha: 0.24),
+          width: _isPressed ? 1.2 : 1.0,
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              width: 62,
-              height: 62,
-              decoration: BoxDecoration(
-                color: item.tint.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: widget.onTap,
+        onHighlightChanged: (value) {
+          if (_isPressed == value) {
+            return;
+          }
+          setState(() {
+            _isPressed = value;
+          });
+        },
+        splashColor: item.tint.withValues(alpha: 0.10),
+        highlightColor: item.tint.withValues(alpha: 0.08),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                width: 62,
+                height: 62,
+                decoration: BoxDecoration(
+                  color: item.tint.withValues(alpha: _isPressed ? 0.18 : 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(item.icon, color: item.tint, size: 34),
               ),
-              child: Icon(item.icon, color: item.tint, size: 34),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              item.title,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                height: 1.3,
+              const SizedBox(height: 14),
+              Text(
+                item.title,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  height: 1.3,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -133,6 +158,80 @@ class SectionCard extends StatelessWidget {
         border: Border.all(color: AppColors.border),
       ),
       child: child,
+    );
+  }
+}
+
+class AppEmptyState extends StatelessWidget {
+  const AppEmptyState({
+    required this.message,
+    this.padding = const EdgeInsets.symmetric(horizontal: 24),
+    this.actionLabel,
+    this.onAction,
+    super.key,
+  });
+
+  static const _assetPath = 'assets/img/empty-state-ui.png';
+
+  final String message;
+  final EdgeInsetsGeometry padding;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(
+            _assetPath,
+            width: 130,
+            height: 130,
+            fit: BoxFit.contain,
+          ),
+          const SizedBox(height: 20),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+              color: AppColors.textSecondary,
+              height: 1.5,
+            ),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 16),
+            SizedBox(
+              width: 220,
+              child: ElevatedButton(
+                onPressed: onAction,
+                style: ElevatedButton.styleFrom(
+                  elevation: 0,
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 15,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: const BorderSide(color: AppColors.primary),
+                  ),
+                ),
+                child: Text(
+                  actionLabel!,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

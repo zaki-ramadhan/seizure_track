@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:calendar_date_picker2/calendar_date_picker2.dart';
-import 'package:day_night_time_picker/day_night_time_picker.dart' as picker;
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:intl/intl.dart';
 
 import '../../models/incident_record.dart';
 import '../../services/local_cache_service.dart';
+import '../../state/app_session.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/app_feedback.dart';
+import '../../utils/app_picker_helpers.dart';
 import '../../utils/form_validators.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_shell.dart';
@@ -72,6 +73,12 @@ class _IncidentScreenState extends State<IncidentScreen> {
     if (!isFormValid || !hasAction) {
       return;
     }
+    final session = AppSessionScope.of(context);
+    final activeChild = session.activeChild;
+    if (activeChild == null) {
+      AppFeedback.warning(context, 'Pilih atau tambahkan data anak terlebih dahulu.');
+      return;
+    }
 
     setState(() {
       _isSubmitting = true;
@@ -85,6 +92,8 @@ class _IncidentScreenState extends State<IncidentScreen> {
 
     await _cacheService.saveIncidentRecord(
       IncidentRecord(
+        childId: activeChild.id,
+        childName: activeChild.name,
         date: _dateController.text.trim(),
         time: _timeController.text.trim(),
         duration: _durationNotifier.value ?? '',
@@ -101,11 +110,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
     setState(() {
       _isSubmitting = false;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Catatan kejadian berhasil disimpan offline.'),
-      ),
-    );
+    AppFeedback.success(context, 'Catatan kejadian berhasil disimpan offline.');
 
     setState(() {
       _submitted = false;
@@ -124,70 +129,12 @@ class _IncidentScreenState extends State<IncidentScreen> {
         DateTime.tryParse(_dateController.text) ??
         _tryParseLocalizedDate(formatter, _dateController.text) ??
         DateTime(2026, 5, 12);
-    final values = await showCalendarDatePicker2Dialog(
-      context: context,
-      config: CalendarDatePicker2WithActionButtonsConfig(
-        calendarType: CalendarDatePicker2Type.single,
-        firstDate: DateTime(2020),
-        lastDate: DateTime(2035),
-        selectedDayHighlightColor: AppColors.primary,
-        selectedDayTextStyle: const TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w700,
-        ),
-        dayTextStyle: const TextStyle(
-          color: AppColors.textPrimary,
-          fontWeight: FontWeight.w600,
-        ),
-        weekdayLabelTextStyle: const TextStyle(
-          color: AppColors.textSecondary,
-          fontWeight: FontWeight.w700,
-        ),
-        controlsTextStyle: const TextStyle(
-          color: AppColors.textPrimary,
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-        ),
-        todayTextStyle: const TextStyle(
-          color: AppColors.primary,
-          fontWeight: FontWeight.w800,
-        ),
-        yearTextStyle: const TextStyle(
-          color: AppColors.textPrimary,
-          fontWeight: FontWeight.w600,
-        ),
-        selectedYearTextStyle: const TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w700,
-        ),
-        lastMonthIcon: const Icon(
-          Icons.chevron_left_rounded,
-          color: AppColors.primary,
-        ),
-        nextMonthIcon: const Icon(
-          Icons.chevron_right_rounded,
-          color: AppColors.primary,
-        ),
-        disableModePicker: true,
-        centerAlignModePicker: true,
-        firstDayOfWeek: 1,
-        buttonPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        cancelButtonTextStyle: const TextStyle(
-          color: AppColors.textSecondary,
-          fontWeight: FontWeight.w700,
-        ),
-        okButtonTextStyle: const TextStyle(
-          color: AppColors.primary,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-      dialogSize: const Size(340, 420),
-      borderRadius: BorderRadius.circular(20),
-      dialogBackgroundColor: Colors.white,
-      value: [initialDate],
+    final picked = await AppPickerHelpers.pickDate(
+      context,
+      initialDate: initialDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
     );
-
-    final picked = values?.firstOrNull;
     if (picked == null) {
       return;
     }
@@ -203,39 +150,16 @@ class _IncidentScreenState extends State<IncidentScreen> {
           ? int.tryParse(currentParts[1]) ?? 15
           : 15,
     );
-    await Navigator.of(context).push(
-      picker.showPicker(
-        context: context,
-        value: picker.Time.fromTimeOfDay(initialTime, 0),
-        is24HrFormat: true,
-        iosStylePicker: true,
-        displayHeader: false,
-        minuteInterval: picker.TimePickerInterval.FIVE,
-        width: 340,
-        borderRadius: 20,
-        barrierColor: Colors.black38,
-        backgroundColor: Colors.white,
-        unselectedColor: AppColors.textSecondary,
-        accentColor: AppColors.primary,
-        hourLabel: 'jam',
-        minuteLabel: 'menit',
-        cancelText: 'Batal',
-        okText: 'Pilih',
-        okStyle: const TextStyle(
-          color: AppColors.primary,
-          fontWeight: FontWeight.w800,
-        ),
-        cancelStyle: const TextStyle(
-          color: AppColors.textSecondary,
-          fontWeight: FontWeight.w700,
-        ),
-        onChange: (selectedTime) {
-          final hours = selectedTime.hour.toString().padLeft(2, '0');
-          final minutes = selectedTime.minute.toString().padLeft(2, '0');
-          _timeController.text = '$hours:$minutes';
-        },
-      ),
+    final selectedTime = await AppPickerHelpers.pickTime(
+      context,
+      initialTime: initialTime,
     );
+    if (selectedTime == null) {
+      return;
+    }
+    final hours = selectedTime.hour.toString().padLeft(2, '0');
+    final minutes = selectedTime.minute.toString().padLeft(2, '0');
+    _timeController.text = '$hours:$minutes';
   }
 
   DateTime? _tryParseLocalizedDate(DateFormat formatter, String value) {
@@ -248,6 +172,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final session = AppSessionScope.of(context);
     final checkboxStyle = Theme.of(
       context,
     ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500);
@@ -262,6 +187,31 @@ class _IncidentScreenState extends State<IncidentScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           children: [
+            if (session.activeChild != null) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceMuted,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.child_care_outlined, color: AppColors.primary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Catatan ini disimpan untuk ${session.activeChild!.name}.',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
             AppTextField(
               label: 'Tanggal Kejadian',
               hintText: '12 Mei 2026',

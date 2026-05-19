@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../utils/form_validators.dart';
+import '../../utils/app_feedback.dart';
 import '../../state/app_session.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_shell.dart';
@@ -57,12 +58,9 @@ class _LoginScreenState extends State<LoginScreen> {
       _isSubmitting = false;
     });
     if (!success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Email atau password tidak cocok, atau akun belum terdaftar.',
-          ),
-        ),
+      AppFeedback.error(
+        context,
+        'Email atau password tidak cocok, atau akun belum terdaftar.',
       );
       return;
     }

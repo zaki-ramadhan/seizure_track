@@ -1,0 +1,75 @@
+import 'package:another_flushbar/flushbar.dart';
+import 'package:flutter/material.dart';
+
+import '../theme/app_colors.dart';
+
+enum AppFeedbackType { success, error, info, warning }
+
+class AppFeedback {
+  const AppFeedback._();
+
+  static Future<void> show(
+    BuildContext context, {
+    required String message,
+    AppFeedbackType type = AppFeedbackType.info,
+  }) {
+    final overlayContext = Navigator.of(context, rootNavigator: true).context;
+    final scheme = _schemeFor(type);
+    final textStyle = Theme.of(overlayContext).textTheme.bodyMedium?.copyWith(
+      color: Colors.white,
+      fontWeight: FontWeight.w600,
+      height: 1.4,
+    );
+
+    return Flushbar<void>(
+      messageText: Text(message, style: textStyle),
+      icon: Icon(scheme.icon, color: Colors.white, size: 24),
+      duration: const Duration(seconds: 3),
+      animationDuration: const Duration(milliseconds: 260),
+      flushbarPosition: FlushbarPosition.BOTTOM,
+      flushbarStyle: FlushbarStyle.FLOATING,
+      isDismissible: true,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      borderRadius: BorderRadius.circular(16),
+      backgroundColor: scheme.color,
+      boxShadows: const [
+        BoxShadow(
+          color: Color(0x2617324D),
+          blurRadius: 20,
+          offset: Offset(0, 10),
+        ),
+      ],
+      dismissDirection: FlushbarDismissDirection.HORIZONTAL,
+    ).show(overlayContext);
+  }
+
+  static Future<void> success(BuildContext context, String message) {
+    return show(context, message: message, type: AppFeedbackType.success);
+  }
+
+  static Future<void> error(BuildContext context, String message) {
+    return show(context, message: message, type: AppFeedbackType.error);
+  }
+
+  static Future<void> info(BuildContext context, String message) {
+    return show(context, message: message, type: AppFeedbackType.info);
+  }
+
+  static Future<void> warning(BuildContext context, String message) {
+    return show(context, message: message, type: AppFeedbackType.warning);
+  }
+
+  static ({Color color, IconData icon}) _schemeFor(AppFeedbackType type) {
+    switch (type) {
+      case AppFeedbackType.success:
+        return (color: AppColors.success, icon: Icons.check_circle_rounded);
+      case AppFeedbackType.error:
+        return (color: AppColors.danger, icon: Icons.error_rounded);
+      case AppFeedbackType.warning:
+        return (color: AppColors.warning, icon: Icons.warning_amber_rounded);
+      case AppFeedbackType.info:
+        return (color: AppColors.primaryDark, icon: Icons.info_rounded);
+    }
+  }
+}

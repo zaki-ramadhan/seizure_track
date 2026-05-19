@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../utils/app_feedback.dart';
 import '../../utils/form_validators.dart';
 import '../../state/app_session.dart';
+import '../../state/app_content_controller.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/app_text_fields.dart';
 import '../../widgets/content_cards.dart';
+import '../../widgets/disease_widgets.dart';
 import '../dashboard/dashboard_screen.dart';
 import 'login_screen.dart';
 import 'welcome_screen.dart';
@@ -14,6 +17,7 @@ class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
   static const routeName = '/register';
+  static const _heroImagePath = 'assets/img/children.png';
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -27,6 +31,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _phoneController = TextEditingController();
   final _addressController = TextEditingController();
   final _passwordController = TextEditingController();
+  Set<String> _selectedDiseaseIds = {};
+  bool _submitted = false;
   bool _isSubmitting = false;
 
   @override
@@ -41,7 +47,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   void _submit() {
+    setState(() {
+      _submitted = true;
+    });
     if (!_formKey.currentState!.validate()) {
+      return;
+    }
+    if (_selectedDiseaseIds.isEmpty) {
       return;
     }
 
@@ -59,6 +71,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       email: _emailController.text,
       password: _passwordController.text,
       childName: _childNameController.text,
+      childDiseaseIds: _selectedDiseaseIds.toList(growable: false),
       phone: _phoneController.text,
       address: _addressController.text,
     );
@@ -69,9 +82,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _isSubmitting = false;
     });
     if (message != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      AppFeedback.error(context, message);
       return;
     }
     Navigator.pushReplacementNamed(context, DashboardScreen.routeName);
@@ -92,18 +103,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
               title: 'Mulai catat dengan lebih terstruktur',
               description:
                   'Siapkan data dasar orang tua dan anak agar edukasi, panduan, dan pengingat terasa lebih relevan.',
-              child: Container(
-                width: 88,
-                height: 88,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.person_add_alt_1_rounded,
-                  color: Colors.white,
-                  size: 42,
-                ),
+              child: Image.asset(
+                RegisterScreen._heroImagePath,
+                width: 98,
+                height: 98,
+                fit: BoxFit.contain,
               ),
             ),
             const SizedBox(height: 20),
@@ -182,6 +186,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ],
               ),
             ),
+            const SizedBox(height: 20),
+            DiseaseMultiSelect(
+              diseases: AppContentScope.of(context).diseases,
+              selectedIds: _selectedDiseaseIds,
+              isRequired: true,
+              onChanged: (value) {
+                setState(() {
+                  _selectedDiseaseIds = value;
+                });
+              },
+            ),
+            if (_submitted && _selectedDiseaseIds.isEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Pilih minimal satu penyakit anak.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             AppPrimaryButton(
               label: 'Daftar Sekarang',
