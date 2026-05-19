@@ -187,8 +187,8 @@ class AppEmptyState extends StatelessWidget {
         children: [
           Image.asset(
             _assetPath,
-            width: 130,
-            height: 130,
+            width: 180,
+            height: 180,
             fit: BoxFit.contain,
           ),
           const SizedBox(height: 20),

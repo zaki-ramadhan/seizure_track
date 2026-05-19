@@ -18,6 +18,11 @@ class AppContentController extends ChangeNotifier {
   List<EducationTopic> get educationTopics => List.unmodifiable(_educationTopics);
   List<GuideStep> get guideSteps => List.unmodifiable(_guideSteps);
   List<ReminderItem> get reminders => List.unmodifiable(_reminders);
+  String get primaryDiseaseId => AppContentDefaults.diseases.first.id;
+  List<EducationTopic> get primaryEducationTopics =>
+      topicsForDisease(primaryDiseaseId);
+  List<GuideStep> get primaryGuideSteps => guidesForDisease(primaryDiseaseId);
+  List<ReminderItem> get primaryReminders => remindersForDisease(primaryDiseaseId);
   DiseaseProfile diseaseById(String id) =>
       _diseases.firstWhere((item) => item.id == id, orElse: () => _diseases.first);
   List<EducationTopic> topicsForDisease(String diseaseId) =>

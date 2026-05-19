@@ -11,7 +11,6 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_text_fields.dart';
 import '../../widgets/content_cards.dart';
-import '../../widgets/disease_widgets.dart';
 
 class AdminNotificationsScreen extends StatelessWidget {
   const AdminNotificationsScreen({super.key});
@@ -21,7 +20,7 @@ class AdminNotificationsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = AppContentScope.of(context);
-    final reminders = content.reminders;
+    final reminders = content.primaryReminders;
 
     return AdminShell(
       title: 'Pesan dan Pengingat',
@@ -45,7 +44,6 @@ class AdminNotificationsScreen extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 12),
               child: _ReminderAdminCard(
                 item: item,
-                diseaseName: content.diseaseById(item.diseaseId).name,
                 onEdit: () => _showReminderForm(context, item: item),
                 onDelete: () => _confirmDelete(context, item),
               ),
@@ -123,7 +121,7 @@ class _ReminderHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Pesan dan pengingat kini bisa diarahkan ke penyakit tertentu agar tidak tertukar.',
+                      'Atur pesan dan pengingat yang tampil untuk pasien kejang demam.',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
                         height: 1.45,
@@ -150,13 +148,11 @@ class _ReminderHeader extends StatelessWidget {
 class _ReminderAdminCard extends StatelessWidget {
   const _ReminderAdminCard({
     required this.item,
-    required this.diseaseName,
     required this.onEdit,
     required this.onDelete,
   });
 
   final ReminderItem item;
-  final String diseaseName;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -166,11 +162,6 @@ class _ReminderAdminCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          DiseaseLabelChip(
-            label: diseaseName,
-            color: AppColors.adminPrimary,
-          ),
-          const SizedBox(height: 12),
           ReminderTile(item: item),
           const SizedBox(height: 14),
           Row(
@@ -216,7 +207,6 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _timeController = TextEditingController();
-  String _selectedDiseaseId = AppContentDefaults.diseases.first.id;
   String _statusLabel = 'Info';
   String _iconKey = AppIconCatalog.reminderOptions.first.key;
   bool _isSubmitting = false;
@@ -228,7 +218,6 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
     if (item == null) {
       return;
     }
-    _selectedDiseaseId = item.diseaseId;
     _titleController.text = item.title;
     _descriptionController.text = item.description;
     _timeController.text = item.timeLabel;
@@ -283,7 +272,7 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
     final content = AppContentScope.of(context);
     final reminder = ReminderItem(
       id: widget.item?.id ?? 'reminder-${DateTime.now().microsecondsSinceEpoch}',
-      diseaseId: _selectedDiseaseId,
+      diseaseId: AppContentDefaults.diseases.first.id,
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim(),
       timeLabel: _timeController.text.trim(),
@@ -300,7 +289,6 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final diseases = AppContentScope.of(context).diseases;
     return Container(
       padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
       decoration: const BoxDecoration(
@@ -320,37 +308,6 @@ class _ReminderFormSheetState extends State<_ReminderFormSheet> {
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 18),
-              AppDropdownField<String>(
-                label: 'Penyakit terkait',
-                isRequired: true,
-                value: _selectedDiseaseId,
-                items: diseases
-                    .map(
-                      (disease) => DropdownItem<String>(
-                        value: disease.id,
-                        child: Row(
-                          children: [
-                            Icon(disease.icon, color: AppColors.adminPrimary),
-                            const SizedBox(width: 10),
-                            Text(disease.name),
-                          ],
-                        ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value == null) {
-                    return;
-                  }
-                  setState(() {
-                    _selectedDiseaseId = value;
-                  });
-                },
-                validator: (value) => value == null || value.isEmpty
-                    ? 'Penyakit terkait wajib dipilih.'
-                    : null,
-              ),
-              const SizedBox(height: 14),
               AppTextField(
                 label: 'Judul pesan',
                 hintText: 'Masukkan judul',

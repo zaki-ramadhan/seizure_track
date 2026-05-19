@@ -5,7 +5,6 @@ import '../../theme/app_colors.dart';
 import '../../widgets/admin_shell.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/content_cards.dart';
-import 'admin_diseases_screen.dart';
 import 'admin_guides_screen.dart';
 import 'admin_notifications_screen.dart';
 import 'admin_topics_screen.dart';
@@ -18,9 +17,9 @@ class AdminDashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = AppContentScope.of(context);
-    final topics = content.educationTopics;
-    final guides = content.guideSteps;
-    final reminders = content.reminders;
+    final topics = content.primaryEducationTopics;
+    final guides = content.primaryGuideSteps;
+    final reminders = content.primaryReminders;
 
     return AdminShell(
       title: 'Beranda Admin',
@@ -94,21 +93,9 @@ class AdminDashboardScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _ManageSectionCard(
-            title: 'Data Penyakit',
-            description:
-                'Tambahkan pilihan penyakit yang nantinya dipakai oleh pasien saat memilih jenis keluhan.',
-            icon: Icons.local_hospital_outlined,
-            tint: AppColors.adminPrimaryDark,
-            actionLabel: 'Buka Penyakit',
-            onTap: () {
-              Navigator.pushNamed(context, AdminDiseasesScreen.routeName);
-            },
-          ),
-          const SizedBox(height: 12),
-          _ManageSectionCard(
             title: 'Materi Edukasi',
             description:
-                'Perbarui isi bacaan utama untuk tiap penyakit yang sudah disiapkan.',
+                'Perbarui isi bacaan utama yang tampil untuk pasien kejang demam.',
             icon: Icons.auto_stories_rounded,
             tint: AppColors.adminPrimary,
             actionLabel: 'Buka Materi',
@@ -120,7 +107,7 @@ class AdminDashboardScreen extends StatelessWidget {
           _ManageSectionCard(
             title: 'Panduan Penanganan',
             description:
-                'Susun urutan langkah agar panduan pasien mengikuti penyakit yang dipilih.',
+                'Susun urutan langkah penanganan pertama yang tampil untuk pasien.',
             icon: Icons.route_rounded,
             tint: AppColors.adminAccent,
             actionLabel: 'Buka Panduan',
@@ -132,7 +119,7 @@ class AdminDashboardScreen extends StatelessWidget {
           _ManageSectionCard(
             title: 'Pesan dan Pengingat',
             description:
-                'Atur pengingat dan informasi singkat agar tampil sesuai konteks penyakit.',
+                'Atur pengingat dan informasi singkat yang tampil untuk pasien.',
             icon: Icons.mark_chat_unread_outlined,
             tint: AppColors.warning,
             actionLabel: 'Buka Pesan',

@@ -68,6 +68,7 @@ flutter:
   assets:
     - assets/img/children.png
     - assets/img/empty-state-ui.png
+    - assets/img/febrile-convulsion.png
     - assets/img/parent-child.png
     - assets/img/starter img.png
 

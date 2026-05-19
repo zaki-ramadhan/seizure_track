@@ -22,6 +22,41 @@ class FormValidators {
     return null;
   }
 
+  static String? personName(String? value, {required String label}) {
+    final required = requiredField(value, label: label);
+    if (required != null) {
+      return required;
+    }
+
+    final normalized = value!.trim();
+    if (normalized.length < 2) {
+      return '$label minimal 2 karakter.';
+    }
+
+    final namePattern = RegExp(r"^[A-Za-zÀ-ÿ'. -]+$");
+    if (!namePattern.hasMatch(normalized)) {
+      return '$label hanya boleh berisi huruf dan tanda baca umum.';
+    }
+    return null;
+  }
+
+  static String? phone(String? value) {
+    final required = requiredField(value, label: 'No. HP');
+    if (required != null) {
+      return required;
+    }
+
+    final normalized = value!
+        .trim()
+        .replaceAll(RegExp(r'[\s\-()]'), '')
+        .replaceFirst('+62', '62');
+    final phonePattern = RegExp(r'^(?:62|0)8[0-9]{8,11}$');
+    if (!phonePattern.hasMatch(normalized)) {
+      return 'Format No. HP tidak valid.';
+    }
+    return null;
+  }
+
   static String? password(String? value) {
     final required = requiredField(value, label: 'Password');
     if (required != null) {

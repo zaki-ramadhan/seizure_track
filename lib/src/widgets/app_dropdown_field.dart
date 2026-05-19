@@ -50,11 +50,13 @@ class AppDropdownField<T> extends StatelessWidget {
           isExpanded: true,
           valueListenable: ValueNotifier<T?>(value),
           items: items,
-          decoration: const InputDecoration(),
+          decoration: const InputDecoration(
+            contentPadding: EdgeInsets.fromLTRB(8, 16, 4, 16),
+          ),
           iconStyleData: const IconStyleData(
             icon: Icon(Icons.keyboard_arrow_down_rounded),
             iconEnabledColor: AppColors.primary,
-            iconSize: 28,
+            iconSize: 24,
           ),
           dropdownStyleData: DropdownStyleData(
             maxHeight: 260,
@@ -78,7 +80,7 @@ class AppDropdownField<T> extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 16),
           ),
           buttonStyleData: const FormFieldButtonStyleData(
-            padding: EdgeInsets.zero,
+            padding: EdgeInsets.only(left: 2, right: -4),
           ),
           validator: validator,
           onChanged: onChanged,

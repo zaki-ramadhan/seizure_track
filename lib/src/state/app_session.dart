@@ -30,12 +30,9 @@ class AppSessionController extends ChangeNotifier {
   ChildProfile? get activeChild => _currentUser?.activeChild;
   String? get activeChildId => activeChild?.id;
   String get childName => activeChild?.name ?? 'Belum ada anak aktif';
-  String get childBirthDate => activeChild?.birthDate ?? '12 Mei 2021';
-  String get childGender => activeChild?.gender ?? 'Perempuan';
-  String get childAllergyHistory =>
-      activeChild?.allergyHistory ?? 'Tidak ada';
-  List<String> get childDiseaseIds => activeChild?.diseaseIds ?? const [];
-
+  String get childBirthDate => activeChild?.birthDate ?? '';
+  String get childGender => activeChild?.gender ?? '';
+  String get childAllergyHistory => activeChild?.allergyHistory ?? '';
   Future<void> load() async {
     try {
       final activeEmail = await _cacheService.getActiveEmail();
@@ -61,7 +58,6 @@ class AppSessionController extends ChangeNotifier {
     required String email,
     required String password,
     required String childName,
-    required List<String> childDiseaseIds,
     required String phone,
     required String address,
   }) async {
@@ -74,7 +70,6 @@ class AppSessionController extends ChangeNotifier {
     final firstChild = ChildProfile(
       id: _buildChildId(),
       name: childName.trim(),
-      diseaseIds: childDiseaseIds,
     );
     final user = AppUser(
       parentName: parentName.trim(),
@@ -178,7 +173,6 @@ class AppSessionController extends ChangeNotifier {
 
   Future<String?> addChild({
     required String name,
-    required List<String> diseaseIds,
     required String birthDate,
     required String gender,
     required String allergyHistory,
@@ -190,7 +184,6 @@ class AppSessionController extends ChangeNotifier {
     final child = ChildProfile(
       id: _buildChildId(),
       name: name.trim(),
-      diseaseIds: diseaseIds,
       birthDate: birthDate.trim(),
       gender: gender.trim(),
       allergyHistory: allergyHistory.trim(),
@@ -207,7 +200,6 @@ class AppSessionController extends ChangeNotifier {
   Future<String?> updateChild({
     required String childId,
     required String name,
-    required List<String> diseaseIds,
     required String birthDate,
     required String gender,
     required String allergyHistory,
@@ -221,7 +213,6 @@ class AppSessionController extends ChangeNotifier {
           (item) => item.id == childId
               ? item.copyWith(
                   name: name.trim(),
-                  diseaseIds: diseaseIds,
                   birthDate: birthDate.trim(),
                   gender: gender.trim(),
                   allergyHistory: allergyHistory.trim(),

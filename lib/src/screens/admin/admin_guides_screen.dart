@@ -9,7 +9,6 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_text_fields.dart';
 import '../../widgets/content_cards.dart';
-import '../../widgets/disease_widgets.dart';
 
 class AdminGuidesScreen extends StatelessWidget {
   const AdminGuidesScreen({super.key});
@@ -19,7 +18,7 @@ class AdminGuidesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = AppContentScope.of(context);
-    final steps = content.guideSteps;
+    final steps = content.primaryGuideSteps;
 
     return AdminShell(
       title: 'Panduan Penanganan',
@@ -43,7 +42,6 @@ class AdminGuidesScreen extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 12),
               child: _GuideCard(
                 step: step,
-                diseaseName: content.diseaseById(step.diseaseId).name,
                 onEdit: () => _showGuideForm(context, step: step),
                 onDelete: () => _confirmDelete(context, step),
               ),
@@ -118,7 +116,7 @@ class _GuidesHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Setiap langkah kini mengikuti penyakit yang dipilih agar panduan di sisi pasien tetap relevan.',
+                      'Susun panduan langkah yang tampil untuk penanganan pertama kejang demam.',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
                         height: 1.45,
@@ -145,13 +143,11 @@ class _GuidesHeader extends StatelessWidget {
 class _GuideCard extends StatelessWidget {
   const _GuideCard({
     required this.step,
-    required this.diseaseName,
     required this.onEdit,
     required this.onDelete,
   });
 
   final GuideStep step;
-  final String diseaseName;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -184,11 +180,6 @@ class _GuideCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    DiseaseLabelChip(
-                      label: diseaseName,
-                      color: AppColors.adminPrimary,
-                    ),
-                    const SizedBox(height: 8),
                     Text(
                       step.title,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -262,7 +253,6 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
   final _numberController = TextEditingController();
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
-  String _selectedDiseaseId = AppContentDefaults.diseases.first.id;
   String _selectedIconKey = AppIconCatalog.guideOptions.first.key;
   bool _isSubmitting = false;
 
@@ -274,7 +264,6 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
       _numberController.text = '1';
       return;
     }
-    _selectedDiseaseId = step.diseaseId;
     _numberController.text = '${step.number}';
     _titleController.text = step.title;
     _descriptionController.text = step.description;
@@ -301,7 +290,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
     final content = AppContentScope.of(context);
     final step = GuideStep(
       id: widget.step?.id ?? 'guide-${DateTime.now().microsecondsSinceEpoch}',
-      diseaseId: _selectedDiseaseId,
+      diseaseId: AppContentDefaults.diseases.first.id,
       number: int.parse(_numberController.text.trim()),
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim(),
@@ -317,7 +306,6 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final diseases = AppContentScope.of(context).diseases;
     return Container(
       padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
       decoration: const BoxDecoration(
@@ -337,37 +325,6 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 18),
-              AppDropdownField<String>(
-                label: 'Penyakit terkait',
-                isRequired: true,
-                value: _selectedDiseaseId,
-                items: diseases
-                    .map(
-                      (disease) => DropdownItem<String>(
-                        value: disease.id,
-                        child: Row(
-                          children: [
-                            Icon(disease.icon, color: AppColors.adminPrimary),
-                            const SizedBox(width: 10),
-                            Text(disease.name),
-                          ],
-                        ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value == null) {
-                    return;
-                  }
-                  setState(() {
-                    _selectedDiseaseId = value;
-                  });
-                },
-                validator: (value) => value == null || value.isEmpty
-                    ? 'Penyakit terkait wajib dipilih.'
-                    : null,
-              ),
-              const SizedBox(height: 14),
               AppTextField(
                 label: 'Nomor urutan',
                 hintText: '1',

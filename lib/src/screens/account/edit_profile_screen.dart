@@ -109,7 +109,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     textInputAction: TextInputAction.next,
                     isRequired: true,
                     prefixIcon: const Icon(Icons.person_outline_rounded),
-                    validator: (value) => FormValidators.requiredField(
+                    validator: (value) => FormValidators.personName(
                       value,
                       label: 'Nama orang tua',
                     ),
@@ -134,8 +134,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     textInputAction: TextInputAction.next,
                     isRequired: true,
                     prefixIcon: const Icon(Icons.phone_outlined),
-                    validator: (value) =>
-                        FormValidators.requiredField(value, label: 'No. HP'),
+                    validator: FormValidators.phone,
                   ),
                   const SizedBox(height: 16),
                   AppTextField(

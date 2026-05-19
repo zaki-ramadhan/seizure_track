@@ -3,7 +3,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'screens/admin/admin_account_screen.dart';
 import 'screens/admin/admin_dashboard_screen.dart';
-import 'screens/admin/admin_diseases_screen.dart';
 import 'screens/admin/admin_guides_screen.dart';
 import 'screens/admin/admin_login_screen.dart';
 import 'screens/admin/admin_notifications_screen.dart';
@@ -18,6 +17,7 @@ import 'screens/auth/welcome_screen.dart';
 import 'screens/dashboard/dashboard_screen.dart';
 import 'screens/education/education_screen.dart';
 import 'screens/guide/guide_screen.dart';
+import 'screens/incident/incident_history_screen.dart';
 import 'screens/incident/incident_screen.dart';
 import 'screens/notifications/notification_history_screen.dart';
 import 'screens/notifications/notifications_screen.dart';
@@ -56,7 +56,6 @@ class SeizureTrackApp extends StatelessWidget {
       AdminLoginScreen.routeName: (context) => const AdminLoginScreen(),
       AdminAccountScreen.routeName: (context) => const AdminAccountScreen(),
       AdminDashboardScreen.routeName: (context) => const AdminDashboardScreen(),
-      AdminDiseasesScreen.routeName: (context) => const AdminDiseasesScreen(),
       AdminTopicsScreen.routeName: (context) => const AdminTopicsScreen(),
       AdminGuidesScreen.routeName: (context) => const AdminGuidesScreen(),
       AdminNotificationsScreen.routeName: (context) =>
@@ -69,6 +68,7 @@ class SeizureTrackApp extends StatelessWidget {
       EducationScreen.routeName: (context) => const EducationScreen(),
       GuideScreen.routeName: (context) => const GuideScreen(),
       IncidentScreen.routeName: (context) => const IncidentScreen(),
+      IncidentHistoryScreen.routeName: (context) => const IncidentHistoryScreen(),
       NotificationsScreen.routeName: (context) => const NotificationsScreen(),
       NotificationHistoryScreen.routeName: (context) =>
           const NotificationHistoryScreen(),

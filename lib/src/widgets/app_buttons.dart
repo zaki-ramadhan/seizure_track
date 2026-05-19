@@ -11,6 +11,8 @@ class AppPrimaryButton extends StatelessWidget {
     this.loadingLabel,
     this.backgroundColor = AppColors.primary,
     this.foregroundColor = Colors.white,
+    this.fontSize = 16,
+    this.fontWeight = FontWeight.w600,
     super.key,
   });
 
@@ -21,6 +23,8 @@ class AppPrimaryButton extends StatelessWidget {
   final String? loadingLabel;
   final Color backgroundColor;
   final Color foregroundColor;
+  final double fontSize;
+  final FontWeight fontWeight;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +38,8 @@ class AppPrimaryButton extends StatelessWidget {
           icon: icon,
           isLoading: isLoading,
           foregroundColor: foregroundColor,
+          fontSize: fontSize,
+          fontWeight: fontWeight,
         ),
       ),
     );
@@ -59,6 +65,8 @@ class AppSecondaryButton extends StatelessWidget {
     this.foregroundColor = AppColors.primary,
     this.borderColor = AppColors.border,
     this.backgroundColor = AppColors.surface,
+    this.fontSize = 17,
+    this.fontWeight = FontWeight.w700,
     super.key,
   });
 
@@ -70,6 +78,8 @@ class AppSecondaryButton extends StatelessWidget {
   final Color foregroundColor;
   final Color borderColor;
   final Color backgroundColor;
+  final double fontSize;
+  final FontWeight fontWeight;
 
   @override
   Widget build(BuildContext context) {
@@ -83,6 +93,8 @@ class AppSecondaryButton extends StatelessWidget {
           icon: icon,
           isLoading: isLoading,
           foregroundColor: foregroundColor,
+          fontSize: fontSize,
+          fontWeight: fontWeight,
         ),
       ),
     );
@@ -115,6 +127,8 @@ class _ButtonContent extends StatelessWidget {
     required this.label,
     required this.isLoading,
     required this.foregroundColor,
+    required this.fontSize,
+    required this.fontWeight,
     this.loadingLabel,
     this.icon,
   });
@@ -124,6 +138,8 @@ class _ButtonContent extends StatelessWidget {
   final IconData? icon;
   final bool isLoading;
   final Color foregroundColor;
+  final double fontSize;
+  final FontWeight fontWeight;
 
   @override
   Widget build(BuildContext context) {
@@ -151,8 +167,8 @@ class _ButtonContent extends StatelessWidget {
           Text(
             effectiveLabel,
             style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
+              fontSize: fontSize,
+              fontWeight: fontWeight,
               color: foregroundColor,
             ),
           ),

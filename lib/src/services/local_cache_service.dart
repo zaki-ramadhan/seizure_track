@@ -142,6 +142,11 @@ class LocalCacheService {
     }
   }
 
+  Future<List<IncidentRecord>> getIncidentRecordsByChildId(String childId) async {
+    final records = await getIncidentRecords();
+    return records.where((item) => item.childId == childId).toList(growable: false);
+  }
+
   Future<void> saveIncidentRecord(IncidentRecord record) async {
     final prefs = await SharedPreferences.getInstance();
     final current = await getIncidentRecords();

@@ -3,12 +3,10 @@ import 'package:flutter/material.dart';
 import '../../utils/app_feedback.dart';
 import '../../utils/form_validators.dart';
 import '../../state/app_session.dart';
-import '../../state/app_content_controller.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/app_text_fields.dart';
 import '../../widgets/content_cards.dart';
-import '../../widgets/disease_widgets.dart';
 import '../dashboard/dashboard_screen.dart';
 import 'login_screen.dart';
 import 'welcome_screen.dart';
@@ -31,8 +29,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _phoneController = TextEditingController();
   final _addressController = TextEditingController();
   final _passwordController = TextEditingController();
-  Set<String> _selectedDiseaseIds = {};
-  bool _submitted = false;
   bool _isSubmitting = false;
 
   @override
@@ -47,16 +43,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   void _submit() {
-    setState(() {
-      _submitted = true;
-    });
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    if (_selectedDiseaseIds.isEmpty) {
-      return;
-    }
-
     _register();
   }
 
@@ -71,7 +60,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
       email: _emailController.text,
       password: _passwordController.text,
       childName: _childNameController.text,
-      childDiseaseIds: _selectedDiseaseIds.toList(growable: false),
       phone: _phoneController.text,
       address: _addressController.text,
     );
@@ -121,7 +109,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     textInputAction: TextInputAction.next,
                     isRequired: true,
                     prefixIcon: const Icon(Icons.person_outline_rounded),
-                    validator: (value) => FormValidators.requiredField(
+                    validator: (value) => FormValidators.personName(
                       value,
                       label: 'Nama orang tua',
                     ),
@@ -145,8 +133,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     textInputAction: TextInputAction.next,
                     isRequired: true,
                     prefixIcon: const Icon(Icons.child_care_outlined),
-                    validator: (value) =>
-                        FormValidators.requiredField(value, label: 'Nama anak'),
+                    validator: (value) => FormValidators.personName(
+                      value,
+                      label: 'Nama anak',
+                    ),
                   ),
                   const SizedBox(height: 16),
                   AppTextField(
@@ -157,8 +147,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     textInputAction: TextInputAction.next,
                     isRequired: true,
                     prefixIcon: const Icon(Icons.phone_outlined),
-                    validator: (value) =>
-                        FormValidators.requiredField(value, label: 'No. HP'),
+                    validator: FormValidators.phone,
                   ),
                   const SizedBox(height: 16),
                   AppTextField(
@@ -186,26 +175,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
-            DiseaseMultiSelect(
-              diseases: AppContentScope.of(context).diseases,
-              selectedIds: _selectedDiseaseIds,
-              isRequired: true,
-              onChanged: (value) {
-                setState(() {
-                  _selectedDiseaseIds = value;
-                });
-              },
-            ),
-            if (_submitted && _selectedDiseaseIds.isEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Pilih minimal satu penyakit anak.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.error,
-                ),
-              ),
-            ],
             const SizedBox(height: 20),
             AppPrimaryButton(
               label: 'Daftar Sekarang',

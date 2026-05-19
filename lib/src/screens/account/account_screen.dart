@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../auth/welcome_screen.dart';
-import '../../state/app_content_controller.dart';
 import 'change_password_screen.dart';
 import 'edit_profile_screen.dart';
 import 'manage_children_screen.dart';
@@ -203,78 +202,12 @@ class _ChildSection extends StatelessWidget {
           const SizedBox(height: 12),
           _InfoRow(label: 'Nama Anak', value: session.childName),
           const SizedBox(height: 12),
-          _DiseaseListRow(
-            diseaseIds: session.childDiseaseIds,
-          ),
-          const SizedBox(height: 12),
           _InfoRow(label: 'Tanggal Lahir', value: session.childBirthDate),
           const SizedBox(height: 12),
           _InfoRow(label: 'Jenis Kelamin', value: session.childGender),
           const SizedBox(height: 12),
           _InfoRow(label: 'Riwayat Alergi', value: session.childAllergyHistory),
         ],
-      ),
-    );
-  }
-}
-
-class _DiseaseListRow extends StatelessWidget {
-  const _DiseaseListRow({required this.diseaseIds});
-
-  final List<String> diseaseIds;
-
-  @override
-  Widget build(BuildContext context) {
-    final content = AppContentScope.of(context);
-    final labels = diseaseIds.isEmpty
-        ? ['Belum dipilih']
-        : diseaseIds.map((id) => content.diseaseById(id).name).toList();
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 110,
-          child: Text(
-            'Penyakit',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: labels
-                .map((label) => _MiniChip(label: label))
-                .toList(growable: false),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _MiniChip extends StatelessWidget {
-  const _MiniChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: AppColors.primary,
-          fontWeight: FontWeight.w600,
-        ),
       ),
     );
   }
@@ -355,6 +288,8 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final displayValue = value.trim().isEmpty ? 'Belum diisi' : value;
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -370,7 +305,7 @@ class _InfoRow extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Text(
-            value,
+            displayValue,
             style: Theme.of(
               context,
             ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),

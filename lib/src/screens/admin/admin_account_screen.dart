@@ -145,7 +145,7 @@ class _AdminAccountScreenState extends State<AdminAccountScreen> {
                     controller: _nameController,
                     isRequired: true,
                     validator: (value) =>
-                        FormValidators.requiredField(value, label: 'Nama admin'),
+                        FormValidators.personName(value, label: 'Nama admin'),
                   ),
                   const SizedBox(height: 16),
                   AppTextField(

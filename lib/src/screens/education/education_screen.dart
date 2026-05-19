@@ -1,109 +1,36 @@
 import 'package:flutter/material.dart';
 
 import '../../state/app_content_controller.dart';
-import '../../state/app_session.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/content_cards.dart';
-import '../../widgets/disease_widgets.dart';
-import '../account/manage_children_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 
-class EducationScreen extends StatefulWidget {
+class EducationScreen extends StatelessWidget {
   const EducationScreen({super.key});
 
   static const routeName = '/education';
-
-  @override
-  State<EducationScreen> createState() => _EducationScreenState();
-}
-
-class _EducationScreenState extends State<EducationScreen> {
-  String? _selectedDiseaseId;
-  final _searchController = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _searchController.addListener(_handleSearchChanged);
-  }
-
-  void _handleSearchChanged() {
-    if (!mounted) {
-      return;
-    }
-    setState(() {});
-  }
-
-  @override
-  void dispose() {
-    _searchController.removeListener(_handleSearchChanged);
-    _searchController.dispose();
-    super.dispose();
-  }
+  static const _educationImagePath = 'assets/img/febrile-convulsion.png';
 
   @override
   Widget build(BuildContext context) {
     final content = AppContentScope.of(context);
-    final session = AppSessionScope.of(context);
-    final allowedIds = session.childDiseaseIds;
-    final baseDiseases = content.diseases
-        .where((item) => allowedIds.contains(item.id))
-        .toList();
-    final query = _searchController.text.trim().toLowerCase();
-    final diseases = baseDiseases.where((item) {
-      if (query.isEmpty) {
-        return true;
-      }
-      return item.name.toLowerCase().contains(query);
-    }).toList();
-    if (diseases.isEmpty) {
-      return AppShell(
-        title: 'Edukasi',
-        bottomTab: AppBottomTab.education,
-        fallbackRoute: DashboardScreen.routeName,
-        child: Center(
-          child: AppEmptyState(
-            message: query.isNotEmpty
-                ? 'Penyakit dengan kata kunci itu tidak ditemukan.'
-                : 'Belum ada penyakit yang dipilih untuk anak.',
-            actionLabel: query.isNotEmpty ? 'Kosongkan pencarian' : 'Lengkapi data anak',
-            onAction: () {
-              if (query.isNotEmpty) {
-                _searchController.clear();
-                return;
-              }
-              Navigator.pushNamed(context, ManageChildrenScreen.routeName);
-            },
-          ),
-        ),
-      );
-    }
-    final selectedDiseaseId = diseases.any((item) => item.id == _selectedDiseaseId)
-        ? _selectedDiseaseId!
-        : diseases.first.id;
-    final selectedDisease = content.diseaseById(selectedDiseaseId);
-    final topics = content.topicsForDisease(selectedDiseaseId);
+    final topics = content.primaryEducationTopics;
 
     if (topics.isEmpty) {
       return AppShell(
         title: 'Edukasi',
         bottomTab: AppBottomTab.education,
         fallbackRoute: DashboardScreen.routeName,
-        child: Center(
+        child: const Center(
           child: AppEmptyState(
-            message: query.isNotEmpty
-                ? 'Penyakit dengan kata kunci itu tidak ditemukan.'
-                : 'Belum ada konten edukasi untuk ${selectedDisease.name}.',
-            actionLabel: query.isNotEmpty ? 'Kosongkan pencarian' : null,
-            onAction: query.isNotEmpty ? () => _searchController.clear() : null,
+            message: 'Belum ada konten edukasi kejang demam.',
           ),
         ),
       );
     }
 
     return DefaultTabController(
-      key: ValueKey(selectedDiseaseId),
       length: topics.length,
       child: AppShell(
         title: 'Edukasi',
@@ -112,21 +39,7 @@ class _EducationScreenState extends State<EducationScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-              child: DiseaseSearchField(controller: _searchController),
-            ),
-            DiseaseSelector(
-              diseases: diseases,
-              selectedDiseaseId: selectedDiseaseId,
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-              onSelected: (value) {
-                setState(() {
-                  _selectedDiseaseId = value;
-                });
-              },
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
@@ -143,8 +56,8 @@ class _EducationScreenState extends State<EducationScreen> {
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: Icon(
-                        selectedDisease.icon,
+                      child: const Icon(
+                        Icons.health_and_safety_outlined,
                         color: AppColors.primary,
                         size: 24,
                       ),
@@ -155,13 +68,13 @@ class _EducationScreenState extends State<EducationScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            selectedDisease.name,
+                            'Kejang Demam',
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w800),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            selectedDisease.subtitle,
+                            'Materi singkat untuk membantu orang tua memahami kondisi dan langkah awal penanganan.',
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(color: AppColors.textSecondary),
                           ),
@@ -189,16 +102,19 @@ class _EducationScreenState extends State<EducationScreen> {
                         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                         children: [
                           Container(
-                            height: 180,
+                            height: 240,
                             decoration: BoxDecoration(
                               color: const Color(0xFFF5FAFC),
                               borderRadius: BorderRadius.circular(14),
                             ),
-                            alignment: Alignment.center,
-                            child: Icon(
-                              selectedDisease.icon,
-                              size: 88,
-                              color: AppColors.primary,
+                            child: Align(
+                              alignment: const Alignment(0, 0.8),
+                              child: Image.asset(
+                                _educationImagePath,
+                                width: 220,
+                                height: 220,
+                                fit: BoxFit.contain,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 18),

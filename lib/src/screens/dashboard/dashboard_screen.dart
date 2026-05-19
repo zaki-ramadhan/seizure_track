@@ -67,18 +67,18 @@ class DashboardScreen extends StatelessWidget {
             description:
                 'Tetap tenang dan sigap saat anak mengalami kejang demam dengan panduan yang terstruktur.',
             child: SizedBox(
-              width: 152,
-              height: 156,
+              width: 170,
+              height: 184,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
                   Positioned(
-                    right: -10,
-                    bottom: -25,
+                    right: -12,
+                    bottom: -26,
                     child: Image.asset(
                       _heroImagePath,
-                      width: 180,
-                      height: 180,
+                      width: 208,
+                      height: 208,
                       fit: BoxFit.contain,
                     ),
                   ),

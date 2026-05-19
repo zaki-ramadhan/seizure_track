@@ -1,4 +1,3 @@
-import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/app_content.dart';
@@ -6,10 +5,8 @@ import '../../state/app_content_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/admin_shell.dart';
 import '../../widgets/app_buttons.dart';
-import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_text_fields.dart';
 import '../../widgets/content_cards.dart';
-import '../../widgets/disease_widgets.dart';
 
 class AdminTopicsScreen extends StatelessWidget {
   const AdminTopicsScreen({super.key});
@@ -19,8 +16,7 @@ class AdminTopicsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = AppContentScope.of(context);
-    final topics = content.educationTopics;
-    final diseases = content.diseases;
+    final topics = content.primaryEducationTopics;
 
     return AdminShell(
       title: 'Materi Edukasi',
@@ -29,7 +25,6 @@ class AdminTopicsScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         children: [
           _TopicsHeader(
-            diseaseCount: diseases.length,
             onAction: () => _showTopicForm(context),
           ),
           const SizedBox(height: 18),
@@ -45,7 +40,6 @@ class AdminTopicsScreen extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 12),
               child: _TopicCard(
                 topic: topic,
-                diseaseName: content.diseaseById(topic.diseaseId).name,
                 onEdit: () => _showTopicForm(context, topic: topic),
                 onDelete: () => _confirmDelete(context, topic),
               ),
@@ -100,11 +94,9 @@ class AdminTopicsScreen extends StatelessWidget {
 
 class _TopicsHeader extends StatelessWidget {
   const _TopicsHeader({
-    required this.diseaseCount,
     required this.onAction,
   });
 
-  final int diseaseCount;
   final VoidCallback onAction;
 
   @override
@@ -127,7 +119,7 @@ class _TopicsHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Setiap materi terkait ke penyakit tertentu agar isi edukasi tidak bercampur.',
+                      'Kelola isi edukasi yang tampil untuk pasien kejang demam.',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
                         height: 1.45,
@@ -138,8 +130,6 @@ class _TopicsHeader extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          DiseaseLabelChip(label: '$diseaseCount penyakit disiapkan'),
           const SizedBox(height: 16),
           AppPrimaryButton(
             label: 'Tambah Materi',
@@ -156,13 +146,11 @@ class _TopicsHeader extends StatelessWidget {
 class _TopicCard extends StatelessWidget {
   const _TopicCard({
     required this.topic,
-    required this.diseaseName,
     required this.onEdit,
     required this.onDelete,
   });
 
   final EducationTopic topic;
-  final String diseaseName;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -189,16 +177,7 @@ class _TopicCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: DiseaseLabelChip(
-                    label: diseaseName,
-                    color: AppColors.adminPrimary,
-                  ),
-                ),
-              ),
+              const Spacer(),
               IconButton(
                 onPressed: onEdit,
                 icon: const Icon(Icons.edit_outlined),
@@ -296,7 +275,6 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
   final _descriptionController = TextEditingController();
   final _highlightTitleController = TextEditingController();
   final _bulletsController = TextEditingController();
-  String _selectedDiseaseId = AppContentDefaults.diseases.first.id;
   bool _isSubmitting = false;
 
   @override
@@ -307,7 +285,6 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
       _tabLabelController.text = 'Pengertian';
       return;
     }
-    _selectedDiseaseId = topic.diseaseId;
     _tabLabelController.text = topic.tabLabel;
     _titleController.text = topic.title;
     _descriptionController.text = topic.description;
@@ -343,7 +320,7 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
 
     final topic = EducationTopic(
       id: widget.topic?.id ?? 'topic-${DateTime.now().microsecondsSinceEpoch}',
-      diseaseId: _selectedDiseaseId,
+      diseaseId: AppContentDefaults.diseases.first.id,
       tabLabel: _tabLabelController.text.trim(),
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim(),
@@ -361,7 +338,6 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final diseases = AppContentScope.of(context).diseases;
     return Container(
       padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
       decoration: const BoxDecoration(
@@ -381,37 +357,6 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 18),
-              AppDropdownField<String>(
-                label: 'Penyakit terkait',
-                isRequired: true,
-                value: _selectedDiseaseId,
-                items: diseases
-                    .map(
-                      (disease) => DropdownItem<String>(
-                        value: disease.id,
-                        child: Row(
-                          children: [
-                            Icon(disease.icon, color: AppColors.adminPrimary),
-                            const SizedBox(width: 10),
-                            Text(disease.name),
-                          ],
-                        ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value == null) {
-                    return;
-                  }
-                  setState(() {
-                    _selectedDiseaseId = value;
-                  });
-                },
-                validator: (value) => value == null || value.isEmpty
-                    ? 'Penyakit terkait wajib dipilih.'
-                    : null,
-              ),
-              const SizedBox(height: 14),
               AppTextField(
                 label: 'Nama tab',
                 hintText: 'Pengertian / Penyebab / Tanda Gejala',

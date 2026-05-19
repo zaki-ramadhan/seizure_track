@@ -10,8 +10,12 @@ import '../../utils/app_feedback.dart';
 import '../../utils/app_picker_helpers.dart';
 import '../../utils/form_validators.dart';
 import '../../widgets/app_buttons.dart';
+import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/app_text_fields.dart';
+import '../../widgets/content_cards.dart';
+import '../account/manage_children_screen.dart';
+import 'incident_history_screen.dart';
 
 class IncidentScreen extends StatefulWidget {
   const IncidentScreen({super.key});
@@ -29,7 +33,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
   final _temperatureController = TextEditingController(text: '39.2');
   final _otherActionController = TextEditingController();
   final _notesController = TextEditingController();
-  final _durationNotifier = ValueNotifier<String?>('02:30 menit');
+  final _durationNotifier = ValueNotifier<String?>('1 - 3 menit');
   final _cacheService = LocalCacheService();
   bool _submitted = false;
   bool _isSubmitting = false;
@@ -45,11 +49,15 @@ class _IncidentScreenState extends State<IncidentScreen> {
   ];
 
   final List<String> durationOptions = const [
-    '00:30 menit',
-    '01:00 menit',
-    '02:30 menit',
-    '05:00 menit',
-    '> 05:00 menit',
+    'Di bawah 1 menit',
+    '1 - 3 menit',
+    '3 - 5 menit',
+    '5 - 10 menit',
+    '10 - 15 menit',
+    '15 - 30 menit',
+    '30 - 45 menit',
+    '45 menit - 1 jam',
+    'Lebih dari 1 jam',
   ];
 
   @override
@@ -173,6 +181,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
   @override
   Widget build(BuildContext context) {
     final session = AppSessionScope.of(context);
+    final childProfiles = session.childProfiles;
     final checkboxStyle = Theme.of(
       context,
     ).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500);
@@ -182,11 +191,79 @@ class _IncidentScreenState extends State<IncidentScreen> {
       title: 'Catatan Kejadian',
       bottomTab: AppBottomTab.incident,
       fallbackRoute: '/dashboard',
+      actions: [
+        IconButton(
+          onPressed: () {
+            Navigator.pushNamed(context, IncidentHistoryScreen.routeName);
+          },
+          icon: const Icon(Icons.history_rounded),
+        ),
+      ],
       child: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           children: [
+            if (childProfiles.isEmpty) ...[
+              SectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Belum ada data anak',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Form tetap bisa dilihat, tetapi catatan tidak akan disimpan sebelum Anda menambahkan data anak.',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    AppPrimaryButton(
+                      label: 'Tambah Anak',
+                      icon: Icons.add_rounded,
+                      onPressed: () {
+                        Navigator.pushNamed(
+                          context,
+                          ManageChildrenScreen.routeName,
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (childProfiles.isNotEmpty) ...[
+              AppDropdownField<String>(
+                label: 'Pilih data anak',
+                isRequired: true,
+                value: session.activeChildId,
+                items: childProfiles
+                    .map(
+                      (child) => DropdownItem<String>(
+                        value: child.id,
+                        child: Text(child.name),
+                      ),
+                    )
+                    .toList(growable: false),
+                onChanged: (value) async {
+                  if (value == null || value == session.activeChildId) {
+                    return;
+                  }
+                  await session.selectActiveChild(value);
+                },
+                validator: (value) => value == null || value.isEmpty
+                    ? 'Data anak wajib dipilih.'
+                    : null,
+              ),
+              const SizedBox(height: 16),
+            ],
             if (session.activeChild != null) ...[
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -209,6 +286,17 @@ class _IncidentScreenState extends State<IncidentScreen> {
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: 12),
+              AppSecondaryButton(
+                label: 'Lihat Riwayat Catatan',
+                icon: Icons.history_rounded,
+                foregroundColor: AppColors.primary,
+                borderColor: AppColors.primary.withValues(alpha: 0.18),
+                backgroundColor: AppColors.primary.withValues(alpha: 0.04),
+                onPressed: () {
+                  Navigator.pushNamed(context, IncidentHistoryScreen.routeName);
+                },
               ),
               const SizedBox(height: 16),
             ],
@@ -282,11 +370,14 @@ class _IncidentScreenState extends State<IncidentScreen> {
               (item) => Theme(
                 data: Theme.of(context).copyWith(
                   checkboxTheme: const CheckboxThemeData(
-                    visualDensity: VisualDensity.standard,
+                    visualDensity: VisualDensity.compact,
                   ),
                 ),
                 child: CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  visualDensity: const VisualDensity(vertical: -3),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   value: selectedActions.contains(item),
                   activeColor: AppColors.primary,
                   title: Text(item, style: checkboxStyle),
@@ -339,6 +430,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
                   ),
                 ),
               ),
+            const SizedBox(height: 10),
             AppTextField(
               label: 'Catatan Tambahan',
               hintText: 'Tuliskan catatan tambahan...',
@@ -416,11 +508,13 @@ class _DurationDropdown extends StatelessWidget {
                 ),
               )
               .toList(),
-          decoration: const InputDecoration(),
+          decoration: const InputDecoration(
+            contentPadding: EdgeInsets.fromLTRB(8, 16, 4, 16),
+          ),
           iconStyleData: const IconStyleData(
             icon: Icon(Icons.keyboard_arrow_down_rounded),
             iconEnabledColor: AppColors.primary,
-            iconSize: 28,
+            iconSize: 24,
           ),
           dropdownStyleData: DropdownStyleData(
             maxHeight: 240,
@@ -444,7 +538,7 @@ class _DurationDropdown extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 16),
           ),
           buttonStyleData: const FormFieldButtonStyleData(
-            padding: EdgeInsets.zero,
+            padding: EdgeInsets.only(left: 2, right: -4),
           ),
           onChanged: onChanged,
           validator: (value) => value == null || value.isEmpty

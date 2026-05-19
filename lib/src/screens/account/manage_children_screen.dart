@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../models/app_user.dart';
-import '../../state/app_content_controller.dart';
 import '../../state/app_session.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/app_feedback.dart';
@@ -12,7 +11,6 @@ import '../../widgets/app_buttons.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/app_text_fields.dart';
 import '../../widgets/content_cards.dart';
-import '../../widgets/disease_widgets.dart';
 
 class ManageChildrenScreen extends StatelessWidget {
   const ManageChildrenScreen({super.key});
@@ -142,11 +140,6 @@ class _ChildCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = AppContentScope.of(context);
-    final diseaseLabels = childProfile.diseaseIds
-        .map((id) => content.diseaseById(id).name)
-        .toList(growable: false);
-
     return SectionCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -188,32 +181,6 @@ class _ChildCard extends StatelessWidget {
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: AppColors.textSecondary,
             ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: diseaseLabels
-                .map(
-                  (label) => Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      label,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                )
-                .toList(growable: false),
           ),
           const SizedBox(height: 14),
           Row(
@@ -260,9 +227,7 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
   final _nameController = TextEditingController();
   final _birthDateController = TextEditingController(text: '12 Mei 2021');
   final _allergyController = TextEditingController(text: 'Tidak ada');
-  Set<String> _selectedDiseaseIds = {};
   String _gender = 'Perempuan';
-  bool _submitted = false;
   bool _isSubmitting = false;
 
   @override
@@ -275,7 +240,6 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
     _nameController.text = child.name;
     _birthDateController.text = child.birthDate;
     _allergyController.text = child.allergyHistory;
-    _selectedDiseaseIds = child.diseaseIds.toSet();
     _gender = child.gender;
   }
 
@@ -308,10 +272,7 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
   }
 
   Future<void> _submit() async {
-    setState(() {
-      _submitted = true;
-    });
-    if (!_formKey.currentState!.validate() || _selectedDiseaseIds.isEmpty) {
+    if (!_formKey.currentState!.validate()) {
       return;
     }
     setState(() {
@@ -321,7 +282,6 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
     final message = widget.child == null
         ? await session.addChild(
             name: _nameController.text,
-            diseaseIds: _selectedDiseaseIds.toList(growable: false),
             birthDate: _birthDateController.text,
             gender: _gender,
             allergyHistory: _allergyController.text,
@@ -329,7 +289,6 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
         : await session.updateChild(
             childId: widget.child!.id,
             name: _nameController.text,
-            diseaseIds: _selectedDiseaseIds.toList(growable: false),
             birthDate: _birthDateController.text,
             gender: _gender,
             allergyHistory: _allergyController.text,
@@ -356,7 +315,6 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final content = AppContentScope.of(context);
 
     return Container(
       padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
@@ -385,7 +343,7 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
                 isRequired: true,
                 prefixIcon: const Icon(Icons.child_care_outlined),
                 validator: (value) =>
-                    FormValidators.requiredField(value, label: 'Nama anak'),
+                    FormValidators.personName(value, label: 'Nama anak'),
               ),
               const SizedBox(height: 16),
               AppTextField(
@@ -424,26 +382,6 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
                 textInputAction: TextInputAction.next,
                 prefixIcon: const Icon(Icons.healing_outlined),
               ),
-              const SizedBox(height: 20),
-              DiseaseMultiSelect(
-                diseases: content.diseases,
-                selectedIds: _selectedDiseaseIds,
-                isRequired: true,
-                onChanged: (value) {
-                  setState(() {
-                    _selectedDiseaseIds = value;
-                  });
-                },
-              ),
-              if (_submitted && _selectedDiseaseIds.isEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Pilih minimal satu penyakit anak.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                ),
-              ],
               const SizedBox(height: 20),
               AppPrimaryButton(
                 label: widget.child == null ? 'Simpan Data Anak' : 'Perbarui Data Anak',
@@ -498,6 +436,9 @@ class _GenderField extends StatelessWidget {
             DropdownMenuItem(value: 'Laki-laki', child: Text('Laki-laki')),
           ],
           onChanged: onChanged,
+          validator: (value) => (value == null || value.trim().isEmpty)
+              ? 'Jenis kelamin wajib dipilih.'
+              : null,
           decoration: const InputDecoration(
             prefixIcon: Icon(Icons.wc_rounded),
           ),
