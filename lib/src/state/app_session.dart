@@ -181,7 +181,7 @@ class AppSessionController extends ChangeNotifier {
     return logout();
   }
 
-  Future<String?> updateProfile({
+  Future<({String? error, String? success})> updateProfile({
     required String parentName,
     required String email,
     required String phone,
@@ -189,19 +189,20 @@ class AppSessionController extends ChangeNotifier {
   }) async {
     final current = _currentUser;
     if (current == null) {
-      return 'Sesi pengguna tidak ditemukan.';
+      return (error: 'Sesi pengguna tidak ditemukan.', success: null);
     }
 
     final normalizedEmail = email.trim().toLowerCase();
-    if (normalizedEmail != current.email.trim().toLowerCase()) {
-      return 'Perubahan email belum diaktifkan di aplikasi. Gunakan email yang saat ini terdaftar.';
-    }
+    final emailChanged = normalizedEmail != current.email.trim().toLowerCase();
 
     try {
+      if (emailChanged) {
+        await _authService.updateEmail(normalizedEmail);
+      }
       await _authService.updateDisplayName(parentName);
       final updated = current.copyWith(
         parentName: parentName.trim(),
-        email: normalizedEmail,
+        email: emailChanged ? current.email : normalizedEmail,
         phone: phone.trim(),
         address: address.trim(),
       );
@@ -209,11 +210,19 @@ class AppSessionController extends ChangeNotifier {
       _currentUser = updated;
       _sessionMode = SessionMode.user;
       notifyListeners();
-      return null;
+      return (
+        error: null,
+        success: emailChanged
+            ? 'Profil berhasil diperbarui. Cek email baru Anda untuk verifikasi perubahan email, lalu login ulang.'
+            : 'Profil berhasil diperbarui.',
+      );
     } on FirebaseAuthException catch (error) {
-      return _mapProfileError(error);
+      return (error: _mapProfileError(error), success: null);
     } catch (_) {
-      return 'Profil gagal diperbarui. Silakan coba lagi.';
+      return (
+        error: 'Profil gagal diperbarui. Silakan coba lagi.',
+        success: null,
+      );
     }
   }
 
@@ -327,25 +336,25 @@ class AppSessionController extends ChangeNotifier {
     }
   }
 
-  Future<String?> updateAdminProfile({
+  Future<({String? error, String? success})> updateAdminProfile({
     required String adminName,
     required String email,
   }) async {
     final current = _currentUser;
     if (current == null) {
-      return 'Sesi admin tidak ditemukan.';
+      return (error: 'Sesi admin tidak ditemukan.', success: null);
     }
 
     final normalizedEmail = email.trim().toLowerCase();
-    if (normalizedEmail != current.email.trim().toLowerCase()) {
-      return 'Perubahan email admin belum diaktifkan di aplikasi.';
-    }
-
+    final emailChanged = normalizedEmail != current.email.trim().toLowerCase();
     try {
+      if (emailChanged) {
+        await _authService.updateEmail(normalizedEmail);
+      }
       await _authService.updateDisplayName(adminName);
       final updated = current.copyWith(
         parentName: adminName.trim(),
-        email: normalizedEmail,
+        email: emailChanged ? current.email : normalizedEmail,
         phone: '-',
         address: 'Panel Admin Lokal',
       );
@@ -353,11 +362,19 @@ class AppSessionController extends ChangeNotifier {
       _currentUser = updated;
       _sessionMode = SessionMode.admin;
       notifyListeners();
-      return null;
+      return (
+        error: null,
+        success: emailChanged
+            ? 'Profil admin berhasil diperbarui. Cek email baru admin untuk verifikasi perubahan email, lalu login ulang.'
+            : 'Akun admin berhasil diperbarui.',
+      );
     } on FirebaseAuthException catch (error) {
-      return _mapProfileError(error);
+      return (error: _mapProfileError(error), success: null);
     } catch (_) {
-      return 'Akun admin gagal diperbarui. Silakan coba lagi.';
+      return (
+        error: 'Akun admin gagal diperbarui. Silakan coba lagi.',
+        success: null,
+      );
     }
   }
 

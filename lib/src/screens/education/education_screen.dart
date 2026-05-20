@@ -86,6 +86,10 @@ class EducationScreen extends StatelessWidget {
               ),
             ),
             TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 16),
               dividerColor: AppColors.border,
               indicatorColor: AppColors.primary,
               indicatorWeight: 2.2,
@@ -126,10 +130,11 @@ class EducationScreen extends StatelessWidget {
                           const SizedBox(height: 12),
                           Text(
                             topic.description,
-                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                              height: 1.55,
-                              color: AppColors.textPrimary,
-                            ),
+                            style: Theme.of(context).textTheme.bodyLarge
+                                ?.copyWith(
+                                  height: 1.55,
+                                  color: AppColors.textPrimary,
+                                ),
                           ),
                           const SizedBox(height: 18),
                           Container(
@@ -152,7 +157,8 @@ class EducationScreen extends StatelessWidget {
                                   (bullet) => Padding(
                                     padding: const EdgeInsets.only(bottom: 12),
                                     child: Row(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         const Padding(
                                           padding: EdgeInsets.only(top: 5),

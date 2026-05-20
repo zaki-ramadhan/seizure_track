@@ -39,6 +39,17 @@ class FirebaseAuthService {
     await user.reload();
   }
 
+  Future<void> updateEmail(String email) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(
+        code: 'no-current-user',
+        message: 'Tidak ada pengguna yang sedang login.',
+      );
+    }
+    await user.verifyBeforeUpdateEmail(email.trim().toLowerCase());
+  }
+
   Future<User> ensureFreshSession(User user) async {
     await user.getIdToken(true);
     return _auth.currentUser ?? user;

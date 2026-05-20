@@ -68,7 +68,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     });
 
     final session = AppSessionScope.of(context);
-    final message = await session.updateProfile(
+    final result = await session.updateProfile(
       parentName: _parentNameController.text,
       email: _emailController.text,
       phone: _phoneController.text,
@@ -80,11 +80,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() {
       _isSubmitting = false;
     });
-    if (message != null) {
-      AppFeedback.error(context, message);
+    if (result.error != null) {
+      AppFeedback.error(context, result.error!);
       return;
     }
-    Navigator.pop(context, 'Profil berhasil diperbarui.');
+    Navigator.pop(context, result.success ?? 'Profil berhasil diperbarui.');
   }
 
   @override
