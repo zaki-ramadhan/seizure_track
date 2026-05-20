@@ -31,7 +31,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       if (!mounted) {
         return;
       }
-      AppFeedback.showQueuedIfAny(context);
+      AppFeedback.showQueuedIfAny(
+        context,
+        delay: AppFeedback.queuedRouteTransitionDelay,
+      );
     });
   }
 

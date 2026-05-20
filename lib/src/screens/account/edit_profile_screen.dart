@@ -84,8 +84,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       AppFeedback.error(context, message);
       return;
     }
-    AppFeedback.success(context, 'Profil berhasil diperbarui.');
-    Navigator.pop(context);
+    Navigator.pop(context, 'Profil berhasil diperbarui.');
   }
 
   @override

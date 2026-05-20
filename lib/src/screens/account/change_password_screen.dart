@@ -53,9 +53,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       AppFeedback.error(context, message);
       return;
     }
-
-    AppFeedback.success(context, 'Password berhasil diperbarui.');
-    Navigator.pop(context);
+    Navigator.pop(context, 'Password berhasil diperbarui.');
   }
 
   @override

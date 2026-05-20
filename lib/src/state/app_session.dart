@@ -174,6 +174,13 @@ class AppSessionController extends ChangeNotifier {
     }
   }
 
+  Future<String?> enforceAdminReauthOnLaunch() async {
+    if (!isAdmin) {
+      return null;
+    }
+    return logout();
+  }
+
   Future<String?> updateProfile({
     required String parentName,
     required String email,

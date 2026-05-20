@@ -34,7 +34,10 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) {
         return;
       }
-      AppFeedback.showQueuedIfAny(context);
+      AppFeedback.showQueuedIfAny(
+        context,
+        delay: AppFeedback.queuedRouteTransitionDelay,
+      );
     });
   }
 

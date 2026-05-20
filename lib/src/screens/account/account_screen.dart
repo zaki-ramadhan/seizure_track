@@ -33,14 +33,28 @@ class AccountScreen extends StatelessWidget {
           _ChildSection(session: session),
           const SizedBox(height: 14),
           _PreferenceSection(
-            onEditProfile: () {
-              Navigator.pushNamed(context, EditProfileScreen.routeName);
+            onEditProfile: () async {
+              final result = await Navigator.pushNamed(
+                context,
+                EditProfileScreen.routeName,
+              );
+              if (!context.mounted || result is! String || result.isEmpty) {
+                return;
+              }
+              AppFeedback.success(context, result);
             },
             onManageChildren: () {
               Navigator.pushNamed(context, ManageChildrenScreen.routeName);
             },
-            onChangePassword: () {
-              Navigator.pushNamed(context, ChangePasswordScreen.routeName);
+            onChangePassword: () async {
+              final result = await Navigator.pushNamed(
+                context,
+                ChangePasswordScreen.routeName,
+              );
+              if (!context.mounted || result is! String || result.isEmpty) {
+                return;
+              }
+              AppFeedback.success(context, result);
             },
             onLogout: () async {
               final confirmed = await AppDialogs.confirm(

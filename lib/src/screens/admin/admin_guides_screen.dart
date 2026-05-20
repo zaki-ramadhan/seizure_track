@@ -104,7 +104,7 @@ class _AdminGuidesScreenState extends State<AdminGuidesScreen> {
           const SizedBox(height: 18),
           AppTextField(
             label: 'Cari panduan',
-            hintText: 'Cari judul panduan',
+            hintText: 'Cari judul panduan disini...',
             controller: _searchController,
             prefixIcon: const Icon(Icons.search_rounded),
             textInputAction: TextInputAction.search,

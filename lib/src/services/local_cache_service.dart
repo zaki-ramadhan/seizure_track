@@ -17,6 +17,7 @@ class LocalCacheService {
   static const _guideStepsKey = 'guide_steps';
   static const _remindersKey = 'reminders';
   static const _readReminderIdsKey = 'read_reminder_ids';
+  static const _skipSplashKey = 'skip_splash_screen';
 
   Future<AppUser?> getStoredUser() async {
     final prefs = await SharedPreferences.getInstance();
@@ -123,6 +124,7 @@ class LocalCacheService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_sessionKey);
     await prefs.remove(_sessionModeKey);
+    await prefs.remove(_adminUserKey);
   }
 
   Future<List<IncidentRecord>> getIncidentRecords() async {
@@ -143,9 +145,13 @@ class LocalCacheService {
     }
   }
 
-  Future<List<IncidentRecord>> getIncidentRecordsByChildId(String childId) async {
+  Future<List<IncidentRecord>> getIncidentRecordsByChildId(
+    String childId,
+  ) async {
     final records = await getIncidentRecords();
-    return records.where((item) => item.childId == childId).toList(growable: false);
+    return records
+        .where((item) => item.childId == childId)
+        .toList(growable: false);
   }
 
   Future<void> saveIncidentRecord(IncidentRecord record) async {
@@ -207,13 +213,26 @@ class LocalCacheService {
     final prefs = await SharedPreferences.getInstance();
     final current = prefs.getStringList(_readReminderIdsKey) ?? const [];
     final merged = {...current, ...ids.where((item) => item.trim().isNotEmpty)};
-    await prefs.setStringList(_readReminderIdsKey, merged.toList(growable: false));
+    await prefs.setStringList(
+      _readReminderIdsKey,
+      merged.toList(growable: false),
+    );
   }
 
   Future<int> getUnreadReminderCount(List<String> ids) async {
     final readIds = await getReadReminderIds();
     final readSet = readIds.toSet();
     return ids.where((item) => !readSet.contains(item)).length;
+  }
+
+  Future<bool> shouldSkipSplashScreen() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_skipSplashKey) ?? false;
+  }
+
+  Future<void> setSkipSplashScreen(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_skipSplashKey, value);
   }
 
   Future<void> _saveUsers(List<AppUser> users) async {

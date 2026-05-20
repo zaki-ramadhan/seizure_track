@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "seizure_track" "\0"
+            VALUE "FileDescription", "Seizure track" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "seizure_track" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
             VALUE "OriginalFilename", "seizure_track.exe" "\0"
-            VALUE "ProductName", "seizure_track" "\0"
+            VALUE "ProductName", "Seizure track" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

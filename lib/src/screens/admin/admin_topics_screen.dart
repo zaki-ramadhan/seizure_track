@@ -79,7 +79,7 @@ class _AdminTopicsScreenState extends State<AdminTopicsScreen> {
           const SizedBox(height: 18),
           AppTextField(
             label: 'Cari materi',
-            hintText: 'Cari kategori atau judul materi',
+            hintText: 'Cari kategori atau judul materi disini...',
             controller: _searchController,
             prefixIcon: const Icon(Icons.search_rounded),
             textInputAction: TextInputAction.search,

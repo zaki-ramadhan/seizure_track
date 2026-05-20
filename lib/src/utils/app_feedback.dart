@@ -9,6 +9,7 @@ class AppFeedback {
   const AppFeedback._();
 
   static ({String message, AppFeedbackType type})? _pending;
+  static const queuedRouteTransitionDelay = Duration(milliseconds: 320);
 
   static Future<void> show(
     BuildContext context, {
@@ -86,12 +87,22 @@ class AppFeedback {
     queue(message: message, type: AppFeedbackType.warning);
   }
 
-  static Future<void> showQueuedIfAny(BuildContext context) async {
+  static Future<void> showQueuedIfAny(
+    BuildContext context, {
+    Duration delay = Duration.zero,
+  }) async {
     final pending = _pending;
     if (pending == null) {
       return;
     }
     _pending = null;
+    if (delay > Duration.zero) {
+      await Future<void>.delayed(delay);
+      if (!context.mounted) {
+        _pending = pending;
+        return;
+      }
+    }
     await show(context, message: pending.message, type: pending.type);
   }
 

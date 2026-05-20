@@ -95,12 +95,16 @@ class ManageChildrenScreen extends StatelessWidget {
     BuildContext context, {
     ChildProfile? child,
   }) async {
-    await showModalBottomSheet<void>(
+    final result = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => _ChildFormSheet(child: child),
     );
+    if (!context.mounted || result == null || result.isEmpty) {
+      return;
+    }
+    AppFeedback.success(context, result);
   }
 
   Future<void> _confirmDelete(BuildContext context, ChildProfile child) async {
@@ -186,7 +190,7 @@ class _ChildCard extends StatelessWidget {
               context,
             ).textTheme.bodyMedium?.copyWith(color: AppColors.textSecondary),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
@@ -307,13 +311,12 @@ class _ChildFormSheetState extends State<_ChildFormSheet> {
       AppFeedback.error(context, message);
       return;
     }
-    AppFeedback.success(
+    Navigator.pop(
       context,
       widget.child == null
           ? 'Data anak berhasil ditambahkan.'
           : 'Data anak berhasil diperbarui.',
     );
-    Navigator.pop(context);
   }
 
   @override

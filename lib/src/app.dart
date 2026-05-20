@@ -12,6 +12,7 @@ import 'screens/account/edit_profile_screen.dart';
 import 'screens/account/manage_children_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/register_screen.dart';
+import 'screens/auth/splash_screen.dart';
 import 'screens/auth/welcome_screen.dart';
 import 'screens/dashboard/dashboard_screen.dart';
 import 'screens/education/education_screen.dart';
@@ -48,7 +49,20 @@ class SeizureTrackApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedInitialRoute = sessionController.isAdmin
+        ? AdminDashboardScreen.routeName
+        : sessionController.isLoggedIn
+        ? DashboardScreen.routeName
+        : WelcomeScreen.routeName;
+
     final routes = <String, WidgetBuilder>{
+      SplashScreen.routeName: (context) => SplashScreen(
+        isReadyToContinue: true,
+        continueLabel: 'Lanjut ke Halaman Awal',
+        onContinue: () {
+          Navigator.pushReplacementNamed(context, WelcomeScreen.routeName);
+        },
+      ),
       WelcomeScreen.routeName: (context) => const WelcomeScreen(),
       LoginScreen.routeName: (context) => const LoginScreen(),
       RegisterScreen.routeName: (context) => const RegisterScreen(),
@@ -72,20 +86,13 @@ class SeizureTrackApp extends StatelessWidget {
       NotificationHistoryScreen.routeName: (context) =>
           const NotificationHistoryScreen(),
     };
-
-    final initialRoute = sessionController.isAdmin
-        ? AdminDashboardScreen.routeName
-        : sessionController.isLoggedIn
-        ? DashboardScreen.routeName
-        : WelcomeScreen.routeName;
-
     return AppSessionScope(
       controller: sessionController,
       child: AppContentScope(
         controller: contentController,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          title: 'Seizure-Track',
+          title: 'Seizure track',
           theme: AppTheme.light(),
           locale: const Locale('id', 'ID'),
           supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
@@ -94,7 +101,7 @@ class SeizureTrackApp extends StatelessWidget {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          initialRoute: initialRoute,
+          initialRoute: resolvedInitialRoute,
           onGenerateRoute: (settings) {
             final builder = routes[settings.name];
             if (builder == null) {

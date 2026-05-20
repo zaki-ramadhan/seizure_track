@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
 import '../../state/app_session.dart';
+import '../../theme/app_colors.dart';
 import '../../utils/app_feedback.dart';
 import '../../widgets/app_buttons.dart';
 import '../admin/admin_dashboard_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
+import 'splash_screen.dart';
 
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
@@ -27,7 +28,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       if (!mounted) {
         return;
       }
-      AppFeedback.showQueuedIfAny(context);
+      AppFeedback.showQueuedIfAny(
+        context,
+        delay: AppFeedback.queuedRouteTransitionDelay,
+      );
     });
   }
 
@@ -38,14 +42,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       body: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment(0, -1),
-            end: Alignment(0, 1),
-            colors: [
-              AppColors.starterAccent,
-              AppColors.starterPrimary,
-              Color(0xFF1F4F86),
-            ],
-            stops: [0.0, 0.55, 1.0],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF9FD2FF), Color(0xFFE3F1FF), Colors.white],
+            stops: [0, 0.32, 1],
           ),
         ),
         child: SafeArea(
@@ -54,19 +54,32 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: _BackToSplashButton(
+                    onPressed: () {
+                      Navigator.pushReplacementNamed(
+                        context,
+                        SplashScreen.routeName,
+                      );
+                    },
+                  ),
+                ),
                 const Spacer(),
-                Image.asset(
-                  WelcomeScreen._heroImagePath,
-                  width: 164,
-                  height: 164,
-                  fit: BoxFit.contain,
+                SizedBox(
+                  width: 160,
+                  height: 160,
+                  child: Image.asset(
+                    WelcomeScreen._heroImagePath,
+                    fit: BoxFit.contain,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 Text(
                   'Seizure-Track',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                    color: Colors.white,
+                    color: AppColors.primaryDark,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -75,13 +88,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   'Panduan cepat, catatan kejadian, dan pengingat penting untuk orang tua.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.88),
+                    color: AppColors.textSecondary,
                   ),
                 ),
                 const Spacer(),
                 AppPrimaryButton(
-                  label: session.isLoggedIn ? 'Lanjutkan' : 'Masuk',
-                  backgroundColor: AppColors.primaryDark,
+                  label: session.isLoggedIn ? 'Lanjutkan' : 'Mulai Sekarang',
+                  backgroundColor: AppColors.primary,
+                  fullRounded: true,
                   onPressed: () {
                     Navigator.pushNamed(
                       context,
@@ -95,15 +109,64 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 ),
                 const SizedBox(height: 12),
                 AppSecondaryButton(
-                  label: 'Daftar',
-                  foregroundColor: AppColors.secondary,
-                  borderColor: Color(0xFFD7EEF3),
+                  label: 'Belum Punya Akun',
+                  foregroundColor: AppColors.primaryDark,
+                  borderColor: AppColors.primary.withValues(alpha: 0.18),
+                  backgroundColor: Colors.white.withValues(alpha: 0.95),
+                  fullRounded: true,
                   onPressed: () {
                     Navigator.pushNamed(context, RegisterScreen.routeName);
                   },
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BackToSplashButton extends StatefulWidget {
+  const _BackToSplashButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  State<_BackToSplashButton> createState() => _BackToSplashButtonState();
+}
+
+class _BackToSplashButtonState extends State<_BackToSplashButton> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: widget.onPressed,
+        onHighlightChanged: (value) {
+          setState(() {
+            _isPressed = value;
+          });
+        },
+        borderRadius: BorderRadius.circular(999),
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: _isPressed
+                ? Colors.white.withValues(alpha: 0.18)
+                : Colors.transparent,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.keyboard_double_arrow_left_rounded,
+            size: 40,
+            color: Colors.white,
           ),
         ),
       ),

@@ -87,7 +87,7 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
               children: [
                 AppTextField(
                   label: 'Cari notifikasi',
-                  hintText: 'Cari judul, isi, atau waktu pengingat',
+                  hintText: 'Cari judul, isi, atau waktu pengingat disini...',
                   controller: _searchController,
                   prefixIcon: const Icon(Icons.search_rounded),
                   textInputAction: TextInputAction.search,

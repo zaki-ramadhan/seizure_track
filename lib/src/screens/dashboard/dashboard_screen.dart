@@ -29,7 +29,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (!mounted) {
         return;
       }
-      AppFeedback.showQueuedIfAny(context);
+      AppFeedback.showQueuedIfAny(
+        context,
+        delay: AppFeedback.queuedRouteTransitionDelay,
+      );
     });
   }
 

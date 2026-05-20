@@ -13,6 +13,7 @@ class AppPrimaryButton extends StatelessWidget {
     this.foregroundColor = Colors.white,
     this.fontSize = 16,
     this.fontWeight = FontWeight.w600,
+    this.fullRounded = false,
     super.key,
   });
 
@@ -25,6 +26,7 @@ class AppPrimaryButton extends StatelessWidget {
   final Color foregroundColor;
   final double fontSize;
   final FontWeight fontWeight;
+  final bool fullRounded;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +52,9 @@ class AppPrimaryButton extends StatelessWidget {
       backgroundColor: backgroundColor,
       foregroundColor: foregroundColor,
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(fullRounded ? 999 : 12),
+      ),
     );
   }
 }
@@ -68,6 +72,7 @@ class AppSecondaryButton extends StatelessWidget {
     this.fontSize = 16,
     this.fontWeight = FontWeight.w600,
     this.verticalPadding = 18,
+    this.fullRounded = false,
     super.key,
   });
 
@@ -82,6 +87,7 @@ class AppSecondaryButton extends StatelessWidget {
   final double fontSize;
   final FontWeight fontWeight;
   final double verticalPadding;
+  final bool fullRounded;
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +114,9 @@ class AppSecondaryButton extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: 18, vertical: verticalPadding),
       side: BorderSide(color: borderColor),
       backgroundColor: backgroundColor,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(fullRounded ? 999 : 12),
+      ),
     );
   }
 }
