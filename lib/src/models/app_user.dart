@@ -1,3 +1,5 @@
+import 'care_schedule.dart';
+
 class AppUserRole {
   const AppUserRole._();
 
@@ -68,6 +70,7 @@ class AppUser {
     required this.phone,
     required this.address,
     this.childProfiles = const [],
+    this.careSchedules = const [],
     this.activeChildId,
   });
 
@@ -78,6 +81,7 @@ class AppUser {
   final String phone;
   final String address;
   final List<ChildProfile> childProfiles;
+  final List<CareSchedule> careSchedules;
   final String? activeChildId;
 
   bool get isAdmin => role == AppUserRole.admin;
@@ -102,6 +106,7 @@ class AppUser {
     String? phone,
     String? address,
     List<ChildProfile>? childProfiles,
+    List<CareSchedule>? careSchedules,
     Object? activeChildId = _sentinel,
   }) {
     return AppUser(
@@ -112,6 +117,7 @@ class AppUser {
       phone: phone ?? this.phone,
       address: address ?? this.address,
       childProfiles: childProfiles ?? this.childProfiles,
+      careSchedules: careSchedules ?? this.careSchedules,
       activeChildId: identical(activeChildId, _sentinel)
           ? this.activeChildId
           : activeChildId as String?,
@@ -127,12 +133,14 @@ class AppUser {
       'phone': phone,
       'address': address,
       'childProfiles': childProfiles.map((item) => item.toJson()).toList(),
+      'careSchedules': careSchedules.map((item) => item.toJson()).toList(),
       'activeChildId': activeChildId,
     };
   }
 
   factory AppUser.fromJson(Map<String, dynamic> json) {
     final childProfiles = _parseChildProfiles(json);
+    final careSchedules = _parseCareSchedules(json);
     final activeChildId = _asStringOrNull(json['activeChildId']);
 
     return AppUser(
@@ -143,6 +151,9 @@ class AppUser {
       phone: _asStringOrNull(json['phone']) ?? '',
       address: _asStringOrNull(json['address']) ?? '',
       childProfiles: childProfiles,
+      careSchedules: careSchedules.where((item) {
+        return childProfiles.any((child) => child.id == item.childId);
+      }).toList(growable: false),
       activeChildId: childProfiles.any((item) => item.id == activeChildId)
           ? activeChildId
           : childProfiles.isEmpty
@@ -185,6 +196,22 @@ class AppUser {
       }
     }
     return _migrateLegacyChild(json);
+  }
+
+  static List<CareSchedule> _parseCareSchedules(Map<String, dynamic> json) {
+    final rawSchedules = json['careSchedules'];
+    if (rawSchedules is! List) {
+      return const [];
+    }
+    return rawSchedules
+        .whereType<Map>()
+        .map(
+          (item) => CareSchedule.fromJson(
+            item.map((key, value) => MapEntry(key.toString(), value)),
+          ),
+        )
+        .where((item) => item.id.trim().isNotEmpty)
+        .toList(growable: false);
   }
 
   static String? _asStringOrNull(Object? value) {

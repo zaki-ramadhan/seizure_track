@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:intl/intl.dart';
 
+import '../../models/care_schedule.dart';
 import '../../models/incident_record.dart';
 import '../../services/local_cache_service.dart';
 import '../../state/app_session.dart';
@@ -15,7 +16,14 @@ import '../../widgets/app_shell.dart';
 import '../../widgets/app_text_fields.dart';
 import '../../widgets/content_cards.dart';
 import '../account/manage_children_screen.dart';
+import 'care_schedule_form_sheet.dart';
 import 'incident_history_screen.dart';
+
+class IncidentScreenArgs {
+  const IncidentScreenArgs({this.record});
+
+  final IncidentRecord? record;
+}
 
 class IncidentScreen extends StatefulWidget {
   const IncidentScreen({super.key});
@@ -35,8 +43,12 @@ class _IncidentScreenState extends State<IncidentScreen> {
   final _notesController = TextEditingController();
   final _durationNotifier = ValueNotifier<String?>('1 - 3 menit');
   final _cacheService = LocalCacheService();
+  final List<CareSchedule> _draftSchedules = [];
+  final Set<String> _initialRelatedScheduleIds = {};
   bool _submitted = false;
   bool _isSubmitting = false;
+  bool _didLoadInitialValues = false;
+  IncidentRecord? _editingRecord;
 
   final Set<String> selectedActions = {'Miringkan badan', 'Longgarkan pakaian'};
 
@@ -71,6 +83,62 @@ class _IncidentScreenState extends State<IncidentScreen> {
     super.dispose();
   }
 
+  bool get _isEditing => _editingRecord != null;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didLoadInitialValues) {
+      return;
+    }
+    _didLoadInitialValues = true;
+    final routeArgs = ModalRoute.of(context)?.settings.arguments;
+    if (routeArgs is! IncidentScreenArgs || routeArgs.record == null) {
+      return;
+    }
+
+    final record = routeArgs.record!;
+    final session = AppSessionScope.of(context);
+    final schedulesById = {
+      for (final schedule in session.activeChildCareSchedules)
+        schedule.id: schedule,
+    };
+    final restoredSchedules = record.relatedSchedules.isNotEmpty
+        ? record.relatedSchedules
+        : record.relatedScheduleIds
+              .map((id) => schedulesById[id])
+              .whereType<CareSchedule>()
+              .toList(growable: false);
+
+    _editingRecord = record;
+    _dateController.text = record.date;
+    _timeController.text = record.time;
+    _temperatureController.text = record.temperature;
+    _durationNotifier.value = record.duration;
+    _notesController.text = record.notes;
+    selectedActions.clear();
+    for (final action in record.actions) {
+      if (action.startsWith('Lainnya:')) {
+        selectedActions.add('Lainnya');
+        _otherActionController.text = action
+            .replaceFirst('Lainnya:', '')
+            .trim();
+        continue;
+      }
+      selectedActions.add(action);
+    }
+    if (selectedActions.isEmpty) {
+      selectedActions.addAll(const ['Miringkan badan', 'Longgarkan pakaian']);
+    }
+    _draftSchedules
+      ..clear()
+      ..addAll(restoredSchedules);
+    _initialRelatedScheduleIds
+      ..clear()
+      ..addAll(record.relatedScheduleIds)
+      ..addAll(restoredSchedules.map((item) => item.id));
+  }
+
   Future<void> _submit() async {
     setState(() {
       _submitted = true;
@@ -102,8 +170,36 @@ class _IncidentScreenState extends State<IncidentScreen> {
     ];
 
     try {
+      final normalizedSchedules = _draftSchedules
+          .map((item) => item.copyWith(childId: activeChild.id))
+          .toList(growable: false);
+      if (normalizedSchedules.isNotEmpty) {
+        final scheduleError = await session.upsertCareSchedules(
+          normalizedSchedules,
+        );
+        if (scheduleError != null) {
+          throw _IncidentSubmitException(scheduleError);
+        }
+      }
+      final retainedScheduleIds = normalizedSchedules
+          .map((item) => item.id)
+          .where((item) => item.trim().isNotEmpty)
+          .toSet();
+      final removedScheduleIds = _initialRelatedScheduleIds
+          .where((item) => !retainedScheduleIds.contains(item))
+          .toList(growable: false);
+      for (final scheduleId in removedScheduleIds) {
+        final deleteError = await session.deleteCareSchedule(scheduleId);
+        if (deleteError != null) {
+          throw _IncidentSubmitException(deleteError);
+        }
+      }
+
       await _cacheService.saveIncidentRecord(
         IncidentRecord(
+          id:
+              _editingRecord?.id ??
+              'incident-record-${DateTime.now().microsecondsSinceEpoch}',
           childId: activeChild.id,
           childName: activeChild.name,
           date: _dateController.text.trim(),
@@ -112,9 +208,14 @@ class _IncidentScreenState extends State<IncidentScreen> {
           temperature: _temperatureController.text.trim(),
           actions: actionItems,
           notes: _notesController.text.trim(),
+          relatedScheduleIds: normalizedSchedules
+              .map((item) => item.id)
+              .where((item) => item.trim().isNotEmpty)
+              .toList(growable: false),
+          relatedSchedules: normalizedSchedules,
         ),
       );
-    } catch (_) {
+    } catch (error) {
       if (!mounted) {
         return;
       }
@@ -123,7 +224,9 @@ class _IncidentScreenState extends State<IncidentScreen> {
       });
       AppFeedback.error(
         context,
-        'Catatan kejadian belum bisa disimpan. Coba lagi.',
+        error is _IncidentSubmitException
+            ? error.message
+            : 'Catatan kejadian belum bisa disimpan. Coba lagi.',
       );
       return;
     }
@@ -135,13 +238,27 @@ class _IncidentScreenState extends State<IncidentScreen> {
     setState(() {
       _isSubmitting = false;
     });
-    AppFeedback.success(context, 'Catatan kejadian berhasil disimpan offline.');
+    final successMessage = _isEditing
+        ? _draftSchedules.isEmpty
+              ? 'Catatan kejadian berhasil diperbarui.'
+              : 'Catatan kejadian dan jadwal terkait berhasil diperbarui.'
+        : _draftSchedules.isEmpty
+        ? 'Catatan kejadian berhasil disimpan offline.'
+        : 'Catatan kejadian dan jadwal terkait berhasil disimpan.';
+
+    if (_isEditing) {
+      Navigator.pop(context, successMessage);
+      return;
+    }
+
+    AppFeedback.success(context, successMessage);
 
     setState(() {
       _submitted = false;
       selectedActions
         ..clear()
         ..addAll(const ['Miringkan badan', 'Longgarkan pakaian']);
+      _draftSchedules.clear();
     });
     _durationNotifier.value = durationOptions[2];
     _otherActionController.clear();
@@ -195,6 +312,43 @@ class _IncidentScreenState extends State<IncidentScreen> {
     }
   }
 
+  Future<void> _openScheduleDraftSheet(
+    String typeKey, {
+    CareSchedule? schedule,
+  }) async {
+    final result = await showCareScheduleDraftSheet(
+      context,
+      typeKey: typeKey,
+      schedule: schedule,
+    );
+    if (!mounted || result == null) {
+      return;
+    }
+    setState(() {
+      final existingIndex = _draftSchedules.indexWhere(
+        (item) => item.id == result.id,
+      );
+      if (existingIndex >= 0) {
+        _draftSchedules[existingIndex] = result;
+      } else {
+        _draftSchedules.add(result);
+      }
+    });
+    AppFeedback.success(
+      context,
+      schedule == null
+          ? 'Jadwal ditambahkan ke draft catatan kejadian.'
+          : 'Draft jadwal berhasil diperbarui.',
+    );
+  }
+
+  void _removeDraftSchedule(String scheduleId) {
+    setState(() {
+      _draftSchedules.removeWhere((item) => item.id == scheduleId);
+    });
+    AppFeedback.success(context, 'Draft jadwal dihapus dari catatan ini.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = AppSessionScope.of(context);
@@ -209,12 +363,13 @@ class _IncidentScreenState extends State<IncidentScreen> {
       bottomTab: AppBottomTab.incident,
       fallbackRoute: '/dashboard',
       actions: [
-        _IncidentHistoryActionButton(
-          childId: session.activeChildId,
-          onTap: () {
-            Navigator.pushNamed(context, IncidentHistoryScreen.routeName);
-          },
-        ),
+        if (!_isEditing)
+          _IncidentHistoryActionButton(
+            childId: session.activeChildId,
+            onTap: () {
+              Navigator.pushNamed(context, IncidentHistoryScreen.routeName);
+            },
+          ),
       ],
       child: Form(
         key: _formKey,
@@ -269,26 +424,34 @@ class _IncidentScreenState extends State<IncidentScreen> {
                       ),
                     )
                     .toList(growable: false),
-                onChanged: (value) async {
-                  if (value == null || value == session.activeChildId) {
-                    return;
-                  }
-                  final selectedChild = childProfiles.firstWhere(
-                    (child) => child.id == value,
-                  );
-                  final message = await session.selectActiveChild(value);
-                  if (!context.mounted) {
-                    return;
-                  }
-                  if (message != null) {
-                    AppFeedback.error(context, message);
-                    return;
-                  }
-                  AppFeedback.success(
-                    context,
-                    '${selectedChild.name} sekarang menjadi anak aktif.',
-                  );
-                },
+                onChanged: _isEditing
+                    ? null
+                    : (value) async {
+                        if (value == null || value == session.activeChildId) {
+                          return;
+                        }
+                        final selectedChild = childProfiles.firstWhere(
+                          (child) => child.id == value,
+                        );
+                        final message = await session.selectActiveChild(value);
+                        if (!context.mounted) {
+                          return;
+                        }
+                        if (message != null) {
+                          AppFeedback.error(context, message);
+                          return;
+                        }
+                        AppFeedback.success(
+                          context,
+                          '${selectedChild.name} sekarang menjadi anak aktif.',
+                        );
+                        if (_draftSchedules.isNotEmpty) {
+                          setState(() {
+                            _draftSchedules.clear();
+                            _initialRelatedScheduleIds.clear();
+                          });
+                        }
+                      },
                 validator: (value) => value == null || value.isEmpty
                     ? 'Data anak wajib dipilih.'
                     : null,
@@ -326,14 +489,101 @@ class _IncidentScreenState extends State<IncidentScreen> {
               ),
               const SizedBox(height: 12),
               AppSecondaryButton(
-                label: 'Lihat Riwayat Catatan',
+                label: _isEditing
+                    ? 'Kembali ke Riwayat'
+                    : 'Lihat Riwayat Catatan',
                 icon: Icons.history_rounded,
                 foregroundColor: AppColors.primary,
                 borderColor: AppColors.primary.withValues(alpha: 0.18),
                 backgroundColor: AppColors.primary.withValues(alpha: 0.04),
                 onPressed: () {
+                  if (_isEditing) {
+                    Navigator.pop(context);
+                    return;
+                  }
                   Navigator.pushNamed(context, IncidentHistoryScreen.routeName);
                 },
+              ),
+              const SizedBox(height: 16),
+              SectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Jadwal kontrol dan konsumsi obat',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Tambahkan jadwal kontrol atau obat untuk ${session.activeChild!.name}. Jadwal akan tersimpan saat catatan ini disimpan.',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                        height: 1.45,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Column(
+                      children: [
+                        AppSecondaryButton(
+                          label: 'Tambah Jadwal Kontrol',
+                          icon: Icons.calendar_month_outlined,
+                          foregroundColor: AppColors.primary,
+                          borderColor: AppColors.primary.withValues(
+                            alpha: 0.18,
+                          ),
+                          backgroundColor: AppColors.primary.withValues(
+                            alpha: 0.04,
+                          ),
+                          onPressed: () => _openScheduleDraftSheet(
+                            CareScheduleTypeCatalog.checkup,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        AppPrimaryButton(
+                          label: 'Tambah Jadwal Obat',
+                          icon: Icons.medication_liquid_outlined,
+                          onPressed: () => _openScheduleDraftSheet(
+                            CareScheduleTypeCatalog.medicine,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    if (_draftSchedules.isEmpty)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceMuted,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          'Belum ada jadwal terkait pada catatan ini.',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: AppColors.textSecondary,
+                                height: 1.45,
+                              ),
+                        ),
+                      )
+                    else
+                      ..._draftSchedules.map(
+                        (schedule) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _SchedulePreviewTile(
+                            schedule: schedule,
+                            onEdit: () => _openScheduleDraftSheet(
+                              schedule.typeKey,
+                              schedule: schedule,
+                            ),
+                            onDelete: () => _removeDraftSchedule(schedule.id),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
               const SizedBox(height: 16),
             ],
@@ -483,8 +733,10 @@ class _IncidentScreenState extends State<IncidentScreen> {
             ),
             const SizedBox(height: 24),
             AppPrimaryButton(
-              label: 'Simpan',
-              loadingLabel: 'Menyimpan catatan...',
+              label: _isEditing ? 'Simpan Perubahan Catatan' : 'Simpan',
+              loadingLabel: _isEditing
+                  ? 'Menyimpan perubahan...'
+                  : 'Menyimpan catatan...',
               isLoading: _isSubmitting,
               onPressed: _submit,
             ),
@@ -559,6 +811,99 @@ class _AppBarBadgeIcon extends StatelessWidget {
       ],
     );
   }
+}
+
+class _SchedulePreviewTile extends StatelessWidget {
+  const _SchedulePreviewTile({
+    required this.schedule,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final CareSchedule schedule;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheduledAt = schedule.scheduledAt;
+    final detailLabel = schedule.isMedicine
+        ? '${schedule.timesPerDay} kali/hari • ${schedule.reminderTimes.join(', ')}'
+        : scheduledAt == null
+        ? 'Jadwal kontrol belum lengkap'
+        : '${DateFormat('d MMM yyyy', 'id_ID').format(scheduledAt)} • ${scheduledAt.hour.toString().padLeft(2, '0')}:${scheduledAt.minute.toString().padLeft(2, '0')}';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: schedule.isMedicine
+                  ? AppColors.success.withValues(alpha: 0.12)
+                  : AppColors.warning.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              schedule.isMedicine
+                  ? Icons.medication_liquid_outlined
+                  : Icons.calendar_month_outlined,
+              color: schedule.isMedicine
+                  ? AppColors.success
+                  : AppColors.warning,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  schedule.displayPrimaryLabel,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  detailLabel,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'edit') {
+                onEdit();
+                return;
+              }
+              onDelete();
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem<String>(value: 'edit', child: Text('Ubah')),
+              PopupMenuItem<String>(value: 'delete', child: Text('Hapus')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IncidentSubmitException implements Exception {
+  const _IncidentSubmitException(this.message);
+
+  final String message;
 }
 
 class _DurationDropdown extends StatelessWidget {

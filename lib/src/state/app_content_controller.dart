@@ -25,7 +25,9 @@ class AppContentController extends ChangeNotifier {
   List<ReminderItem> get reminders => List.unmodifiable(_reminders);
   List<EducationTopic> get primaryEducationTopics => educationTopics;
   List<GuideStep> get primaryGuideSteps => guideSteps;
-  List<ReminderItem> get primaryReminders => reminders;
+  List<ReminderItem> get primaryReminders => reminders
+      .where((item) => item.typeKey == ReminderTypeCatalog.tip)
+      .toList(growable: false);
 
   int nextAvailableGuideNumber({String? excludingId}) {
     final usedNumbers = _guideSteps
@@ -48,7 +50,9 @@ class AppContentController extends ChangeNotifier {
   Future<void> load() async {
     try {
       await _contentService.ensureDefaults();
-      _educationTopics = await _contentService.getEducationTopics();
+      _educationTopics = _sanitizeEducationTopics(
+        await _contentService.getEducationTopics(),
+      );
       _guideSteps = await _contentService.getGuideSteps();
       _reminders = await _contentService.getReminders();
     } catch (_) {
@@ -63,8 +67,8 @@ class AppContentController extends ChangeNotifier {
 
   Future<void> upsertEducationTopic(EducationTopic topic) async {
     await _contentService.upsertEducationTopic(topic);
-    _educationTopics = _sortEducationTopics(
-      _upsertById(_educationTopics, topic, (item) => item.id),
+    _educationTopics = _sanitizeEducationTopics(
+      _sortEducationTopics(_upsertById(_educationTopics, topic, (item) => item.id)),
     );
     notifyListeners();
   }
@@ -139,6 +143,40 @@ class AppContentController extends ChangeNotifier {
       }
       return a.title.compareTo(b.title);
     });
+  }
+
+  static List<EducationTopic> _sanitizeEducationTopics(
+    List<EducationTopic> items,
+  ) {
+    const tabOrder = ['Pengertian', 'Penyebab', 'Tanda Gejala'];
+    final filtered = items.where((item) {
+      if (!tabOrder.contains(item.tabLabel)) {
+        return false;
+      }
+      final haystack = [
+        item.id,
+        item.tabLabel,
+        item.title,
+        item.description,
+        item.highlightTitle,
+        ...item.bullets,
+      ].join(' ').toLowerCase();
+      return !haystack.contains('debug') && !haystack.contains('runtime');
+    }).toList(growable: false);
+
+    final sanitized = <EducationTopic>[];
+    for (final tabLabel in tabOrder) {
+      final match = filtered.where((item) => item.tabLabel == tabLabel);
+      if (match.isNotEmpty) {
+        sanitized.add(match.first);
+        continue;
+      }
+      final fallback = AppContentDefaults.educationTopics.firstWhere(
+        (item) => item.tabLabel == tabLabel,
+      );
+      sanitized.add(fallback);
+    }
+    return sanitized;
   }
 
   static List<GuideStep> _sortGuideSteps(List<GuideStep> items) {

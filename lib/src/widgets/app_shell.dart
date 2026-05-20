@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../data/app_content.dart';
+import '../models/app_user.dart';
+import '../services/device_notification_service.dart';
 import '../services/local_cache_service.dart';
 import '../state/app_content_controller.dart';
+import '../state/app_session.dart';
 import '../screens/account/account_screen.dart';
 import '../screens/dashboard/dashboard_screen.dart';
 import '../screens/education/education_screen.dart';
@@ -35,9 +39,11 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final session = AppSessionScope.of(context);
     final actionWidgets = <Widget>[
       if (showNotificationAction)
         _NotificationActionButton(
+          currentUser: session.currentUser,
           onTap: () {
             final currentRoute = ModalRoute.of(context)?.settings.name;
             if (currentRoute != '/notifications') {
@@ -80,7 +86,9 @@ class AppShell extends StatelessWidget {
               selectedFontSize: 12,
               unselectedFontSize: 12,
               selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w800),
-              unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600),
+              unselectedLabelStyle: const TextStyle(
+                fontWeight: FontWeight.w600,
+              ),
               onTap: (index) =>
                   _onBottomTap(context, AppBottomTab.values[index]),
               items: [
@@ -162,19 +170,20 @@ class AppShell extends StatelessWidget {
 }
 
 class _NotificationActionButton extends StatelessWidget {
-  const _NotificationActionButton({required this.onTap});
+  const _NotificationActionButton({
+    required this.currentUser,
+    required this.onTap,
+  });
 
+  final AppUser? currentUser;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final content = AppContentScope.of(context);
-    final reminderIds = content.primaryReminders
-        .map((item) => item.id)
-        .toList(growable: false);
 
     return FutureBuilder<int>(
-      future: LocalCacheService().getUnreadReminderCount(reminderIds),
+      future: _loadUnreadCount(content.primaryReminders),
       builder: (context, snapshot) {
         final count = snapshot.data ?? 0;
         return IconButton(
@@ -186,6 +195,22 @@ class _NotificationActionButton extends StatelessWidget {
         );
       },
     );
+  }
+
+  Future<int> _loadUnreadCount(List<ReminderItem> tips) async {
+    await DeviceNotificationService.instance.refreshInAppNotificationHistory(
+      currentUser,
+    );
+    final cache = LocalCacheService();
+    final scheduleIds = (await cache.getScheduleNotificationHistoryMaps())
+        .map((item) => ReminderItem.fromJson(item).id)
+        .where((item) => item.trim().isNotEmpty)
+        .toList(growable: false);
+    final reminderIds = {
+      ...scheduleIds,
+      ...tips.map((item) => item.id),
+    }.toList(growable: false);
+    return cache.getUnreadReminderCount(reminderIds);
   }
 }
 
@@ -220,10 +245,7 @@ class _InactiveNavIcon extends StatelessWidget {
 }
 
 class _IconBadge extends StatelessWidget {
-  const _IconBadge({
-    required this.icon,
-    required this.count,
-  });
+  const _IconBadge({required this.icon, required this.count});
 
   final IconData icon;
   final int count;

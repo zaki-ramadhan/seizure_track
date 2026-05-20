@@ -91,7 +91,7 @@ class AppPickerHelpers {
         is24HrFormat: true,
         iosStylePicker: true,
         displayHeader: false,
-        minuteInterval: picker.TimePickerInterval.FIVE,
+        minuteInterval: picker.TimePickerInterval.ONE,
         width: 340,
         borderRadius: 20,
         barrierColor: Colors.black38,

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'firebase_options.dart';
 import 'src/app.dart';
 import 'src/screens/auth/splash_screen.dart';
+import 'src/services/device_notification_service.dart';
 import 'src/services/firebase/firebase_auth_service.dart';
 import 'src/services/firebase/firebase_seed_service.dart';
 import 'src/services/firebase/firestore_content_service.dart';
@@ -75,10 +76,13 @@ class _SeizureTrackStartupAppState extends State<_SeizureTrackStartupApp> {
         await seedService.seed();
       } catch (_) {}
 
+      final notificationService = DeviceNotificationService.instance;
+      await notificationService.initialize();
       final sessionController = AppSessionController(
         authService,
         userService,
         cacheService,
+        notificationService: notificationService,
       );
       final contentController = AppContentController(contentService);
       await Future.wait([sessionController.load(), contentController.load()]);
@@ -92,6 +96,12 @@ class _SeizureTrackStartupAppState extends State<_SeizureTrackStartupApp> {
         AppFeedback.queueInfo(
           'Untuk keamanan, admin perlu login ulang saat aplikasi dibuka kembali.',
         );
+      }
+      try {
+        await notificationService.syncForUser(sessionController.currentUser);
+      } catch (error, stackTrace) {
+        debugPrint('Startup notification sync failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
       }
 
       if (!mounted) {

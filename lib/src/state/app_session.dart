@@ -2,6 +2,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../models/app_user.dart';
+import '../models/care_schedule.dart';
+import '../services/device_notification_service.dart';
 import '../services/firebase/firebase_auth_service.dart';
 import '../services/firebase/firestore_user_service.dart';
 import '../services/local_cache_service.dart';
@@ -24,12 +26,15 @@ class AppSessionController extends ChangeNotifier {
   AppSessionController(
     this._authService,
     this._userService,
-    this._cacheService,
-  );
+    this._cacheService, {
+    DeviceNotificationService? notificationService,
+  }) : _notificationService =
+           notificationService ?? DeviceNotificationService.instance;
 
   final FirebaseAuthService _authService;
   final FirestoreUserService _userService;
   final LocalCacheService _cacheService;
+  final DeviceNotificationService _notificationService;
   AppUser? _currentUser;
   bool _isInitialized = false;
   SessionMode? _sessionMode;
@@ -49,12 +54,22 @@ class AppSessionController extends ChangeNotifier {
   String get address => _currentUser?.address ?? 'Bandung, Jawa Barat';
   List<ChildProfile> get childProfiles =>
       _currentUser?.childProfiles ?? const [];
+  List<CareSchedule> get careSchedules => _currentUser?.careSchedules ?? const [];
   ChildProfile? get activeChild => _currentUser?.activeChild;
   String? get activeChildId => activeChild?.id;
   String get childName => activeChild?.name ?? 'Belum ada anak aktif';
   String get childBirthDate => activeChild?.birthDate ?? '';
   String get childGender => activeChild?.gender ?? '';
   String get childAllergyHistory => activeChild?.allergyHistory ?? '';
+  List<CareSchedule> get activeChildCareSchedules {
+    final childId = activeChildId;
+    if (childId == null || childId.isEmpty) {
+      return const [];
+    }
+    final items = careSchedules.where((item) => item.childId == childId).toList();
+    items.sort(_compareSchedules);
+    return items;
+  }
 
   Future<void> load() async {
     try {
@@ -116,6 +131,7 @@ class AppSessionController extends ChangeNotifier {
       );
       _currentUser = user;
       _sessionMode = SessionMode.user;
+      await _notificationService.syncForUser(user);
       notifyListeners();
       return null;
     } on FirebaseAuthException catch (error) {
@@ -146,6 +162,7 @@ class AppSessionController extends ChangeNotifier {
       final profile = await _loadProfileForAuthUser(readyUser);
       _currentUser = profile;
       _sessionMode = profile.isAdmin ? SessionMode.admin : SessionMode.user;
+      await _notificationService.syncForUser(profile);
       notifyListeners();
       return null;
     } on FirebaseAuthException catch (error) {
@@ -163,6 +180,7 @@ class AppSessionController extends ChangeNotifier {
     try {
       await _authService.signOut();
       await _cacheService.clearActiveSession();
+      await _notificationService.cancelAllCareScheduleNotifications();
       _currentUser = null;
       _sessionMode = null;
       notifyListeners();
@@ -307,6 +325,9 @@ class AppSessionController extends ChangeNotifier {
         : current.activeChildId;
     final updated = current.copyWith(
       childProfiles: updatedChildren,
+      careSchedules: current.careSchedules
+          .where((item) => item.childId != childId)
+          .toList(growable: false),
       activeChildId: nextActiveId,
     );
     try {
@@ -333,6 +354,89 @@ class AppSessionController extends ChangeNotifier {
       return _mapBackendError(error);
     } catch (_) {
       return 'Anak aktif gagal diubah. Silakan coba lagi.';
+    }
+  }
+
+  Future<String?> upsertCareSchedule(CareSchedule schedule) async {
+    final current = _currentUser;
+    if (current == null) {
+      return 'Sesi pengguna tidak ditemukan.';
+    }
+    if (!current.childProfiles.any((item) => item.id == schedule.childId)) {
+      return 'Data anak untuk jadwal ini tidak ditemukan.';
+    }
+    final nextSchedules = current.careSchedules.toList(growable: true);
+    final existingIndex = nextSchedules.indexWhere((item) => item.id == schedule.id);
+    if (existingIndex >= 0) {
+      nextSchedules[existingIndex] = schedule;
+    } else {
+      nextSchedules.add(schedule);
+    }
+    final updated = current.copyWith(
+      careSchedules: nextSchedules.toList(growable: false),
+    );
+    try {
+      await _persistCurrentUser(updated);
+      return null;
+    } on FirebaseException catch (error) {
+      return _mapBackendError(error);
+    } catch (_) {
+      return 'Jadwal belum bisa disimpan. Silakan coba lagi.';
+    }
+  }
+
+  Future<String?> upsertCareSchedules(List<CareSchedule> schedules) async {
+    final current = _currentUser;
+    if (current == null) {
+      return 'Sesi pengguna tidak ditemukan.';
+    }
+    if (schedules.isEmpty) {
+      return null;
+    }
+    final nextSchedules = current.careSchedules.toList(growable: true);
+    for (final schedule in schedules) {
+      if (!current.childProfiles.any((item) => item.id == schedule.childId)) {
+        return 'Data anak untuk salah satu jadwal tidak ditemukan.';
+      }
+      final existingIndex = nextSchedules.indexWhere(
+        (item) => item.id == schedule.id,
+      );
+      if (existingIndex >= 0) {
+        nextSchedules[existingIndex] = schedule;
+      } else {
+        nextSchedules.add(schedule);
+      }
+    }
+    final updated = current.copyWith(
+      careSchedules: nextSchedules.toList(growable: false),
+    );
+    try {
+      await _persistCurrentUser(updated);
+      return null;
+    } on FirebaseException catch (error) {
+      return _mapBackendError(error);
+    } catch (_) {
+      return 'Jadwal belum bisa disimpan. Silakan coba lagi.';
+    }
+  }
+
+  Future<String?> deleteCareSchedule(String scheduleId) async {
+    final current = _currentUser;
+    if (current == null) {
+      return 'Sesi pengguna tidak ditemukan.';
+    }
+    final updated = current.copyWith(
+      careSchedules: current.careSchedules
+          .where((item) => item.id != scheduleId)
+          .toList(growable: false),
+    );
+    try {
+      await _persistCurrentUser(updated);
+      return null;
+    } on FirebaseException catch (error) {
+      return _mapBackendError(error);
+    } catch (_) {
+      return 'Jadwal belum bisa dihapus. Silakan coba lagi.';
     }
   }
 
@@ -419,6 +523,7 @@ class AppSessionController extends ChangeNotifier {
 
   Future<void> _persistCurrentUser(AppUser user) async {
     await _userService.updateUser(user);
+    await _notificationService.syncForUser(user);
     _currentUser = user;
     _sessionMode = user.isAdmin ? SessionMode.admin : SessionMode.user;
     notifyListeners();
@@ -584,6 +689,22 @@ class AppSessionController extends ChangeNotifier {
   }
 
   String _buildChildId() => 'child-${DateTime.now().millisecondsSinceEpoch}';
+
+  int _compareSchedules(CareSchedule left, CareSchedule right) {
+    if (left.isCheckup && right.isCheckup) {
+      final leftTime =
+          left.scheduledAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final rightTime =
+          right.scheduledAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return leftTime.compareTo(rightTime);
+    }
+    if (left.isCheckup != right.isCheckup) {
+      return left.isCheckup ? -1 : 1;
+    }
+    return left.primaryLabel.toLowerCase().compareTo(
+      right.primaryLabel.toLowerCase(),
+    );
+  }
 }
 
 class AppSessionScope extends InheritedNotifier<AppSessionController> {

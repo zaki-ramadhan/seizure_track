@@ -17,6 +17,9 @@ class LocalCacheService {
   static const _guideStepsKey = 'guide_steps';
   static const _remindersKey = 'reminders';
   static const _readReminderIdsKey = 'read_reminder_ids';
+  static const _scheduleNotificationHistoryKey =
+      'schedule_notification_history';
+  static const _scheduleNotificationCursorKey = 'schedule_notification_cursor';
   static const _skipSplashKey = 'skip_splash_screen';
 
   Future<AppUser?> getStoredUser() async {
@@ -125,6 +128,9 @@ class LocalCacheService {
     await prefs.remove(_sessionKey);
     await prefs.remove(_sessionModeKey);
     await prefs.remove(_adminUserKey);
+    await prefs.remove(_scheduleNotificationHistoryKey);
+    await prefs.remove(_scheduleNotificationCursorKey);
+    await prefs.remove(_readReminderIdsKey);
   }
 
   Future<List<IncidentRecord>> getIncidentRecords() async {
@@ -136,9 +142,14 @@ class LocalCacheService {
 
     try {
       final decoded = jsonDecode(raw) as List<dynamic>;
-      return decoded
+      final records = decoded
           .map((item) => IncidentRecord.fromJson(item as Map<String, dynamic>))
-          .toList();
+          .toList(growable: false);
+      final normalized = _normalizeIncidentRecords(records);
+      if (_incidentRecordsNeedRewrite(records, normalized)) {
+        await _writeIncidentRecords(normalized);
+      }
+      return normalized;
     } catch (_) {
       await prefs.remove(_incidentsKey);
       return const [];
@@ -155,13 +166,26 @@ class LocalCacheService {
   }
 
   Future<void> saveIncidentRecord(IncidentRecord record) async {
-    final prefs = await SharedPreferences.getInstance();
     final current = await getIncidentRecords();
-    final updated = [
-      record,
-      ...current,
-    ].map((item) => item.toJson()).toList(growable: false);
-    await prefs.setString(_incidentsKey, jsonEncode(updated));
+    final normalizedRecord = _normalizeIncidentRecord(record);
+    final existingIndex = current.indexWhere(
+      (item) => item.id == normalizedRecord.id,
+    );
+    final nextRecords = current.toList(growable: true);
+    if (existingIndex >= 0) {
+      nextRecords[existingIndex] = normalizedRecord;
+    } else {
+      nextRecords.insert(0, normalizedRecord);
+    }
+    await _writeIncidentRecords(nextRecords);
+  }
+
+  Future<void> deleteIncidentRecord(String recordId) async {
+    final current = await getIncidentRecords();
+    final updated = current
+        .where((item) => item.id != recordId)
+        .toList(growable: false);
+    await _writeIncidentRecords(updated);
   }
 
   Future<List<Map<String, dynamic>>> getEducationTopicMaps() async {
@@ -209,6 +233,29 @@ class LocalCacheService {
     return prefs.getStringList(_readReminderIdsKey) ?? const [];
   }
 
+  Future<List<Map<String, dynamic>>>
+  getScheduleNotificationHistoryMaps() async {
+    final prefs = await SharedPreferences.getInstance();
+    return _decodeListMaps(prefs.getString(_scheduleNotificationHistoryKey));
+  }
+
+  Future<void> saveScheduleNotificationHistoryMaps(
+    List<Map<String, dynamic>> items,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_scheduleNotificationHistoryKey, jsonEncode(items));
+  }
+
+  Future<String?> getScheduleNotificationCursorIso() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_scheduleNotificationCursorKey);
+  }
+
+  Future<void> saveScheduleNotificationCursorIso(String iso) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_scheduleNotificationCursorKey, iso);
+  }
+
   Future<void> markReminderIdsRead(List<String> ids) async {
     final prefs = await SharedPreferences.getInstance();
     final current = prefs.getStringList(_readReminderIdsKey) ?? const [];
@@ -244,6 +291,60 @@ class LocalCacheService {
     if (users.isNotEmpty) {
       await prefs.setString(_userKey, jsonEncode(users.last.toJson()));
     }
+  }
+
+  Future<void> _writeIncidentRecords(List<IncidentRecord> records) async {
+    final prefs = await SharedPreferences.getInstance();
+    final normalized = _normalizeIncidentRecords(records);
+    final encoded = normalized
+        .map((item) => item.toJson())
+        .toList(growable: false);
+    await prefs.setString(_incidentsKey, jsonEncode(encoded));
+  }
+
+  List<IncidentRecord> _normalizeIncidentRecords(List<IncidentRecord> records) {
+    return records
+        .asMap()
+        .entries
+        .map((entry) => _normalizeIncidentRecord(entry.value, index: entry.key))
+        .toList(growable: false);
+  }
+
+  IncidentRecord _normalizeIncidentRecord(IncidentRecord record, {int? index}) {
+    final normalizedSchedules = record.relatedSchedules
+        .where((item) => item.id.trim().isNotEmpty)
+        .toList(growable: false);
+    final normalizedIds = {
+      ...record.relatedScheduleIds.where((item) => item.trim().isNotEmpty),
+      ...normalizedSchedules.map((item) => item.id),
+    }.toList(growable: false);
+    final normalizedId = record.id.trim().isNotEmpty
+        ? record.id
+        : 'incident-record-${DateTime.now().microsecondsSinceEpoch}-${index ?? 0}';
+    return record.copyWith(
+      id: normalizedId,
+      relatedScheduleIds: normalizedIds,
+      relatedSchedules: normalizedSchedules,
+    );
+  }
+
+  bool _incidentRecordsNeedRewrite(
+    List<IncidentRecord> original,
+    List<IncidentRecord> normalized,
+  ) {
+    if (original.length != normalized.length) {
+      return true;
+    }
+    for (var index = 0; index < original.length; index++) {
+      final left = original[index];
+      final right = normalized[index];
+      if (left.id != right.id ||
+          left.relatedScheduleIds.length != right.relatedScheduleIds.length ||
+          left.relatedSchedules.length != right.relatedSchedules.length) {
+        return true;
+      }
+    }
+    return false;
   }
 
   List<Map<String, dynamic>> _decodeListMaps(String? raw) {

@@ -154,6 +154,7 @@ class ReminderItem {
     required this.description,
     required this.timeLabel,
     required this.typeKey,
+    this.createdAtIso = '',
   });
 
   final String id;
@@ -161,6 +162,7 @@ class ReminderItem {
   final String description;
   final String timeLabel;
   final String typeKey;
+  final String createdAtIso;
 
   IconData get icon => switch (typeKey) {
     ReminderTypeCatalog.medicine => Icons.medication_liquid_outlined,
@@ -183,6 +185,7 @@ class ReminderItem {
     String? description,
     String? timeLabel,
     String? typeKey,
+    String? createdAtIso,
   }) {
     return ReminderItem(
       id: id ?? this.id,
@@ -190,6 +193,7 @@ class ReminderItem {
       description: description ?? this.description,
       timeLabel: timeLabel ?? this.timeLabel,
       typeKey: typeKey ?? this.typeKey,
+      createdAtIso: createdAtIso ?? this.createdAtIso,
     );
   }
 
@@ -200,6 +204,7 @@ class ReminderItem {
       'description': description,
       'timeLabel': timeLabel,
       'typeKey': typeKey,
+      'createdAtIso': createdAtIso,
     };
   }
 
@@ -211,6 +216,7 @@ class ReminderItem {
       title: json['title'] as String? ?? '',
       description: json['description'] as String? ?? '',
       timeLabel: json['timeLabel'] as String? ?? '',
+      createdAtIso: json['createdAtIso'] as String? ?? '',
       typeKey:
           json['typeKey'] as String? ??
           ReminderTypeCatalog.infer(
@@ -328,20 +334,6 @@ class AppContentDefaults {
   ];
 
   static const reminders = <ReminderItem>[
-    ReminderItem(
-      id: 'reminder-medicine',
-      title: 'Obat Penurun Panas',
-      description: 'Paracetamol sesuai arahan dokter.',
-      timeLabel: 'Jam 10:00',
-      typeKey: ReminderTypeCatalog.medicine,
-    ),
-    ReminderItem(
-      id: 'reminder-doctor',
-      title: 'Kontrol ke Dokter',
-      description: 'Jadwal kontrol rutin untuk evaluasi kejang demam anak.',
-      timeLabel: '15 Mei 2026',
-      typeKey: ReminderTypeCatalog.checkup,
-    ),
     ReminderItem(
       id: 'reminder-tip',
       title: 'Tips Harian',
