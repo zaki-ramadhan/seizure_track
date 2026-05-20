@@ -3,6 +3,12 @@ import 'package:flutter/material.dart';
 import '../data/app_content.dart';
 import '../services/firebase/firestore_content_service.dart';
 
+class DuplicateGuideNumberException implements Exception {
+  const DuplicateGuideNumberException(this.number);
+
+  final int number;
+}
+
 class AppContentController extends ChangeNotifier {
   AppContentController(this._contentService);
 
@@ -20,6 +26,12 @@ class AppContentController extends ChangeNotifier {
   List<EducationTopic> get primaryEducationTopics => educationTopics;
   List<GuideStep> get primaryGuideSteps => guideSteps;
   List<ReminderItem> get primaryReminders => reminders;
+
+  bool isGuideNumberTaken(int number, {String? excludingId}) {
+    return _guideSteps.any(
+      (item) => item.number == number && item.id != excludingId,
+    );
+  }
 
   Future<void> load() async {
     try {
@@ -54,6 +66,9 @@ class AppContentController extends ChangeNotifier {
   }
 
   Future<void> upsertGuideStep(GuideStep step) async {
+    if (isGuideNumberTaken(step.number, excludingId: step.id)) {
+      throw DuplicateGuideNumberException(step.number);
+    }
     await _contentService.upsertGuideStep(step);
     _guideSteps = _sortGuideSteps(
       _upsertById(_guideSteps, step, (item) => item.id),

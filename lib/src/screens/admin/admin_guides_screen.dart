@@ -313,36 +313,102 @@ class _GuideCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = switch (step.iconKey) {
+      'guide_warning' => AppColors.warning,
+      'guide_timer' => AppColors.accent,
+      'guide_clothes' => AppColors.success,
+      _ => AppColors.adminPrimary,
+    };
+
     return SectionCard(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: accent,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    '${step.number}',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Langkah ${step.number}',
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: accent,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        step.title,
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          height: 1.28,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: accent.withValues(alpha: 0.22)),
+                  ),
+                  child: Icon(step.icon, color: accent, size: 22),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 46,
-                height: 46,
+                width: 4,
+                height: 72,
                 decoration: BoxDecoration(
-                  color: AppColors.adminPrimaryDark,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  '${step.number}',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  color: accent.withValues(alpha: 0.9),
+                  borderRadius: BorderRadius.circular(999),
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      step.title,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      'Isi panduan',
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: AppColors.textPrimary,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -351,23 +417,19 @@ class _GuideCard extends StatelessWidget {
                       step.description,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
-                        height: 1.45,
+                        height: 1.55,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: AppColors.adminAccent.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Icon(step.icon, color: AppColors.adminPrimary, size: 30),
-              ),
             ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            height: 1,
+            color: AppColors.border,
           ),
           const SizedBox(height: 16),
           Row(
@@ -463,6 +525,14 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
         return;
       }
       Navigator.pop(context, true);
+    } on DuplicateGuideNumberException {
+      if (!mounted) {
+        return;
+      }
+      AppFeedback.error(
+        context,
+        'Nomor urutan itu sudah dipakai langkah lain. Gunakan nomor yang berbeda.',
+      );
     } on TimeoutException {
       if (!mounted) {
         return;
@@ -496,6 +566,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final content = AppContentScope.of(context);
     return Container(
       padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
       decoration: const BoxDecoration(
@@ -525,6 +596,12 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
                   final number = int.tryParse((value ?? '').trim());
                   if (number == null || number <= 0) {
                     return 'Nomor urutan harus lebih dari 0.';
+                  }
+                  if (content.isGuideNumberTaken(
+                    number,
+                    excludingId: widget.step?.id,
+                  )) {
+                    return 'Nomor urutan sudah dipakai langkah lain.';
                   }
                   return null;
                 },

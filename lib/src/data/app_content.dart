@@ -148,7 +148,7 @@ class ReminderItem {
   IconData get icon => switch (typeKey) {
     ReminderTypeCatalog.medicine => Icons.medication_liquid_outlined,
     ReminderTypeCatalog.checkup => Icons.calendar_month_outlined,
-    _ => Icons.water_drop_outlined,
+    _ => Icons.tips_and_updates_outlined,
   };
 
   String get chipLabel => switch (typeKey) {
@@ -396,8 +396,8 @@ class AppIconCatalog {
     ),
     IconOption(
       key: 'reminder_info',
-      label: 'Info',
-      icon: Icons.water_drop_outlined,
+      label: 'Tips',
+      icon: Icons.tips_and_updates_outlined,
     ),
     IconOption(
       key: 'reminder_alert',
@@ -415,7 +415,7 @@ class AppIconCatalog {
       'guide_timer' => Icons.timer_outlined,
       'reminder_medicine' => Icons.medication_liquid_outlined,
       'reminder_doctor' => Icons.calendar_month_outlined,
-      'reminder_info' => Icons.water_drop_outlined,
+      'reminder_info' => Icons.tips_and_updates_outlined,
       'reminder_alert' => Icons.notifications_active_outlined,
       _ => Icons.info_outline_rounded,
     };
