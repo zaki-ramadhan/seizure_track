@@ -35,7 +35,9 @@ class AdminShell extends StatelessWidget {
         if (!context.mounted) {
           return;
         }
-        AppFeedback.queueError('Halaman ini hanya untuk akun admin.');
+        if (session.isLoggedIn) {
+          AppFeedback.queueError('Halaman ini hanya untuk akun admin.');
+        }
         Navigator.pushNamedAndRemoveUntil(
           context,
           LoginScreen.routeName,
@@ -74,23 +76,17 @@ class AdminShell extends StatelessWidget {
                     'Sesi admin akan diakhiri dan Anda akan kembali ke halaman login.',
                 confirmText: 'Keluar',
                 cancelText: 'Batal',
+                danger: true,
               );
               if (confirmed != true || !context.mounted) {
                 return;
               }
-              try {
-                await session.logout();
-              } catch (_) {
-                if (!context.mounted) {
-                  return;
-                }
-                AppFeedback.error(
-                  context,
-                  'Gagal keluar dari panel admin. Silakan coba lagi.',
-                );
+              final message = await session.logout();
+              if (!context.mounted) {
                 return;
               }
-              if (!context.mounted) {
+              if (message != null) {
+                AppFeedback.error(context, message);
                 return;
               }
               AppFeedback.queueSuccess('Berhasil keluar dari panel admin.');

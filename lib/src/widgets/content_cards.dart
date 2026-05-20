@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/app_content.dart';
 import '../theme/app_colors.dart';
+
 class HeroInfoCard extends StatelessWidget {
   const HeroInfoCard({
     required this.title,
@@ -80,9 +81,7 @@ class _FeatureMenuCardState extends State<FeatureMenuCard> {
     final item = widget.item;
 
     return Material(
-      color: _isPressed
-          ? item.tint.withValues(alpha: 0.06)
-          : AppColors.surface,
+      color: _isPressed ? item.tint.withValues(alpha: 0.06) : AppColors.surface,
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
@@ -185,12 +184,7 @@ class AppEmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Image.asset(
-            _assetPath,
-            width: 180,
-            height: 180,
-            fit: BoxFit.contain,
-          ),
+          Image.asset(_assetPath, width: 180, height: 180, fit: BoxFit.contain),
           const SizedBox(height: 20),
           Text(
             message,
@@ -313,13 +307,15 @@ class ReminderTile extends StatelessWidget {
                     color: AppColors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  item.timeLabel,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                ),
+                if (item.showsDetailLabel) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    item.timeLabel,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

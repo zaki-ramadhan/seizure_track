@@ -159,30 +159,19 @@ class AppSessionController extends ChangeNotifier {
     }
   }
 
-  Future<String?> loginAdmin({
-    required String email,
-    required String password,
-  }) async {
-    final message = await login(email: email, password: password);
-    if (message != null) {
-      return message;
-    }
-    if (!isAdmin) {
+  Future<String?> logout() async {
+    try {
       await _authService.signOut();
+      await _cacheService.clearActiveSession();
       _currentUser = null;
       _sessionMode = null;
       notifyListeners();
-      return 'Akun ini bukan akun admin.';
+      return null;
+    } on FirebaseAuthException catch (error) {
+      return _mapLogoutError(error);
+    } catch (_) {
+      return 'Gagal keluar dari akun. Silakan coba lagi.';
     }
-    return null;
-  }
-
-  Future<void> logout() async {
-    await _authService.signOut();
-    await _cacheService.clearActiveSession();
-    _currentUser = null;
-    _sessionMode = null;
-    notifyListeners();
   }
 
   Future<String?> updateProfile({
@@ -242,8 +231,14 @@ class AppSessionController extends ChangeNotifier {
       childProfiles: [...current.childProfiles, child],
       activeChildId: child.id,
     );
-    await _persistCurrentUser(updated);
-    return null;
+    try {
+      await _persistCurrentUser(updated);
+      return null;
+    } on FirebaseException catch (error) {
+      return _mapBackendError(error);
+    } catch (_) {
+      return 'Data anak gagal ditambahkan. Silakan coba lagi.';
+    }
   }
 
   Future<String?> updateChild({
@@ -270,8 +265,14 @@ class AppSessionController extends ChangeNotifier {
         )
         .toList(growable: false);
     final updated = current.copyWith(childProfiles: updatedChildren);
-    await _persistCurrentUser(updated);
-    return null;
+    try {
+      await _persistCurrentUser(updated);
+      return null;
+    } on FirebaseException catch (error) {
+      return _mapBackendError(error);
+    } catch (_) {
+      return 'Data anak gagal diperbarui. Silakan coba lagi.';
+    }
   }
 
   Future<String?> removeChild(String childId) async {
@@ -292,18 +293,31 @@ class AppSessionController extends ChangeNotifier {
       childProfiles: updatedChildren,
       activeChildId: nextActiveId,
     );
-    await _persistCurrentUser(updated);
-    return null;
+    try {
+      await _persistCurrentUser(updated);
+      return null;
+    } on FirebaseException catch (error) {
+      return _mapBackendError(error);
+    } catch (_) {
+      return 'Data anak gagal dihapus. Silakan coba lagi.';
+    }
   }
 
-  Future<void> selectActiveChild(String childId) async {
+  Future<String?> selectActiveChild(String childId) async {
     final current = _currentUser;
     if (current == null ||
         !current.childProfiles.any((item) => item.id == childId)) {
-      return;
+      return 'Data anak yang dipilih tidak ditemukan.';
     }
     final updated = current.copyWith(activeChildId: childId);
-    await _persistCurrentUser(updated);
+    try {
+      await _persistCurrentUser(updated);
+      return null;
+    } on FirebaseException catch (error) {
+      return _mapBackendError(error);
+    } catch (_) {
+      return 'Anak aktif gagal diubah. Silakan coba lagi.';
+    }
   }
 
   Future<String?> updateAdminProfile({
@@ -531,6 +545,17 @@ class AppSessionController extends ChangeNotifier {
         return 'Password saat ini tidak cocok.';
       default:
         return 'Password gagal diperbarui. Silakan coba lagi.';
+    }
+  }
+
+  String _mapLogoutError(FirebaseAuthException error) {
+    switch (error.code) {
+      case 'network-request-failed':
+        return 'Koneksi internet bermasalah. Gagal keluar dari akun.';
+      case 'too-many-requests':
+        return 'Permintaan terlalu banyak. Coba keluar lagi beberapa saat.';
+      default:
+        return 'Gagal keluar dari akun. Silakan coba lagi.';
     }
   }
 

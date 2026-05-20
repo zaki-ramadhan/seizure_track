@@ -27,6 +27,18 @@ class AppContentController extends ChangeNotifier {
   List<GuideStep> get primaryGuideSteps => guideSteps;
   List<ReminderItem> get primaryReminders => reminders;
 
+  int nextAvailableGuideNumber({String? excludingId}) {
+    final usedNumbers = _guideSteps
+        .where((item) => item.id != excludingId && item.number > 0)
+        .map((item) => item.number)
+        .toSet();
+    var nextNumber = 1;
+    while (usedNumbers.contains(nextNumber)) {
+      nextNumber++;
+    }
+    return nextNumber;
+  }
+
   bool isGuideNumberTaken(int number, {String? excludingId}) {
     return _guideSteps.any(
       (item) => item.number == number && item.id != excludingId,

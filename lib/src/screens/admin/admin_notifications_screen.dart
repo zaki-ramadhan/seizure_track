@@ -92,11 +92,34 @@ class AdminNotificationsScreen extends StatelessWidget {
       return;
     }
 
-    await content.deleteReminder(item.id);
-    if (!context.mounted) {
-      return;
+    try {
+      await content.deleteReminder(item.id);
+      if (!context.mounted) {
+        return;
+      }
+      AppFeedback.success(context, 'Pesan berhasil dihapus.');
+    } on TimeoutException {
+      if (!context.mounted) {
+        return;
+      }
+      AppFeedback.error(
+        context,
+        'Penghapusan memakan waktu terlalu lama. Coba lagi.',
+      );
+    } on FirebaseException catch (error) {
+      if (!context.mounted) {
+        return;
+      }
+      AppFeedback.error(
+        context,
+        firebaseActionErrorMessage(error, actionLabel: 'menghapus pesan'),
+      );
+    } catch (_) {
+      if (!context.mounted) {
+        return;
+      }
+      AppFeedback.error(context, 'Pesan belum bisa dihapus. Coba lagi.');
     }
-    AppFeedback.success(context, 'Pesan berhasil dihapus.');
   }
 }
 

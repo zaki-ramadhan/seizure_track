@@ -7,6 +7,16 @@ import '../../widgets/app_shell.dart';
 import '../../widgets/content_cards.dart';
 import '../education/education_screen.dart';
 
+Color _guideAccentForNumber(int number) {
+  const palette = <Color>[
+    AppColors.primary,
+    AppColors.accent,
+    AppColors.success,
+    AppColors.warning,
+  ];
+  return palette[(number - 1) % palette.length];
+}
+
 class GuideScreen extends StatefulWidget {
   const GuideScreen({super.key});
 
@@ -128,14 +138,7 @@ class _GuideStepTimelineItem extends StatelessWidget {
   final bool isLast;
   final VoidCallback onToggle;
 
-  Color _accentForStep() {
-    return switch (step.iconKey) {
-      'guide_warning' => AppColors.warning,
-      'guide_timer' => AppColors.accent,
-      'guide_clothes' => AppColors.success,
-      _ => AppColors.primary,
-    };
-  }
+  Color _accentForStep() => _guideAccentForNumber(step.number);
 
   @override
   Widget build(BuildContext context) {
@@ -213,6 +216,8 @@ class _GuideStepCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final imageBytes = step.imageBytes;
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
@@ -254,17 +259,6 @@ class _GuideStepCard extends StatelessWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        alignment: Alignment.center,
-                        child: Icon(step.icon, color: accent, size: 28),
-                      ),
-                      const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -322,6 +316,20 @@ class _GuideStepCard extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (imageBytes != null) ...[
+                    const SizedBox(height: 14),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: Image.memory(
+                          imageBytes,
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                        ),
+                      ),
+                    ),
+                  ],
                   if (isExpanded) ...[
                     const SizedBox(height: 14),
                     Container(

@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:dropdown_button2/dropdown_button2.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
 
 import '../../data/app_content.dart';
 import '../../state/app_content_controller.dart';
@@ -12,9 +15,24 @@ import '../../utils/app_feedback.dart';
 import '../../utils/firebase_error_messages.dart';
 import '../../widgets/admin_shell.dart';
 import '../../widgets/app_buttons.dart';
-import '../../widgets/app_dropdown_field.dart';
 import '../../widgets/app_text_fields.dart';
 import '../../widgets/content_cards.dart';
+
+class _GuideImageProcessingException implements Exception {
+  const _GuideImageProcessingException(this.message);
+
+  final String message;
+}
+
+Color _guideAccentForNumber(int number) {
+  const palette = <Color>[
+    AppColors.adminPrimary,
+    AppColors.adminAccent,
+    AppColors.success,
+    AppColors.warning,
+  ];
+  return palette[(number - 1) % palette.length];
+}
 
 class AdminGuidesScreen extends StatefulWidget {
   const AdminGuidesScreen({super.key});
@@ -167,11 +185,34 @@ class _AdminGuidesScreenState extends State<AdminGuidesScreen> {
       return;
     }
 
-    await content.deleteGuideStep(step.id);
-    if (!context.mounted) {
-      return;
+    try {
+      await content.deleteGuideStep(step.id);
+      if (!context.mounted) {
+        return;
+      }
+      AppFeedback.success(context, 'Langkah berhasil dihapus.');
+    } on TimeoutException {
+      if (!context.mounted) {
+        return;
+      }
+      AppFeedback.error(
+        context,
+        'Penghapusan memakan waktu terlalu lama. Coba lagi.',
+      );
+    } on FirebaseException catch (error) {
+      if (!context.mounted) {
+        return;
+      }
+      AppFeedback.error(
+        context,
+        firebaseActionErrorMessage(error, actionLabel: 'menghapus langkah'),
+      );
+    } catch (_) {
+      if (!context.mounted) {
+        return;
+      }
+      AppFeedback.error(context, 'Langkah belum bisa dihapus. Coba lagi.');
     }
-    AppFeedback.success(context, 'Langkah berhasil dihapus.');
   }
 }
 
@@ -313,12 +354,8 @@ class _GuideCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = switch (step.iconKey) {
-      'guide_warning' => AppColors.warning,
-      'guide_timer' => AppColors.accent,
-      'guide_clothes' => AppColors.success,
-      _ => AppColors.adminPrimary,
-    };
+    final accent = _guideAccentForNumber(step.number);
+    final imageBytes = step.imageBytes;
 
     return SectionCard(
       child: Column(
@@ -357,37 +394,58 @@ class _GuideCard extends StatelessWidget {
                     children: [
                       Text(
                         'Langkah ${step.number}',
-                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: accent,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.2,
-                        ),
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: accent,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.2,
+                            ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         step.title,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          height: 1.28,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              height: 1.28,
+                            ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: accent.withValues(alpha: 0.22)),
-                  ),
-                  child: Icon(step.icon, color: accent, size: 22),
-                ),
               ],
             ),
           ),
+          const SizedBox(height: 16),
+          if (imageBytes != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Image.memory(
+                  imageBytes,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                ),
+              ),
+            )
+          else
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceMuted,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Text(
+                'Belum ada foto langkah.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           const SizedBox(height: 16),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -426,11 +484,7 @@ class _GuideCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            height: 1,
-            color: AppColors.border,
-          ),
+          Container(width: double.infinity, height: 1, color: AppColors.border),
           const SizedBox(height: 16),
           Row(
             children: [
@@ -463,6 +517,104 @@ class _GuideCard extends StatelessWidget {
   }
 }
 
+class _GuideImagePickerCard extends StatelessWidget {
+  const _GuideImagePickerCard({
+    required this.imageBytes,
+    required this.isPickingImage,
+    required this.onPick,
+    required this.onRemove,
+  });
+
+  final Uint8List? imageBytes;
+  final bool isPickingImage;
+  final VoidCallback onPick;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (imageBytes != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Image.memory(
+                  imageBytes!,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                ),
+              ),
+            )
+          else
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Text(
+                'Belum ada foto langkah.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: AppSecondaryButton(
+                  label: imageBytes == null ? 'Pilih Foto' : 'Ganti Foto',
+                  icon: Icons.photo_library_outlined,
+                  foregroundColor: AppColors.adminPrimary,
+                  borderColor: AppColors.adminAccent.withValues(alpha: 0.55),
+                  verticalPadding: 14,
+                  isLoading: isPickingImage,
+                  onPressed: isPickingImage ? null : onPick,
+                ),
+              ),
+              if (onRemove != null) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: AppSecondaryButton(
+                    label: 'Hapus Foto',
+                    icon: Icons.delete_outline_rounded,
+                    foregroundColor: AppColors.danger,
+                    borderColor: AppColors.danger.withValues(alpha: 0.25),
+                    verticalPadding: 14,
+                    onPressed: onRemove,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Pilih foto langkah yang jelas. Foto akan diringankan otomatis saat disimpan.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
+              height: 1.45,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _GuideFormSheet extends StatefulWidget {
   const _GuideFormSheet({this.step});
 
@@ -473,25 +625,65 @@ class _GuideFormSheet extends StatefulWidget {
 }
 
 class _GuideFormSheetState extends State<_GuideFormSheet> {
+  static const _maxSourceImageBytes = 8 * 1024 * 1024;
+  static const _maxStoredImageBytes = 480 * 1024;
+  static const _supportedImageExtensions = <String>{
+    'jpg',
+    'jpeg',
+    'png',
+    'webp',
+  };
+
   final _formKey = GlobalKey<FormState>();
   final _numberController = TextEditingController();
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
-  String _selectedIconKey = AppIconCatalog.guideOptions.first.key;
+  bool _didSetInitialValues = false;
+  int? _initialSuggestedNumber;
+  String? _imageData;
+  Uint8List? _imagePreviewBytes;
   bool _isSubmitting = false;
+  bool _isPickingImage = false;
 
   @override
   void initState() {
     super.initState();
-    final step = widget.step;
-    if (step == null) {
-      _numberController.text = '1';
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didSetInitialValues) {
       return;
     }
+
+    final step = widget.step;
+    if (step == null) {
+      final suggestedNumber = AppContentScope.of(
+        context,
+      ).nextAvailableGuideNumber();
+      _initialSuggestedNumber = suggestedNumber;
+      _numberController.text = '$suggestedNumber';
+      _didSetInitialValues = true;
+      return;
+    }
+
+    _initialSuggestedNumber = step.number;
     _numberController.text = '${step.number}';
     _titleController.text = step.title;
     _descriptionController.text = step.description;
-    _selectedIconKey = step.iconKey;
+    _imageData = step.imageData;
+    _imagePreviewBytes = step.imageBytes;
+    _didSetInitialValues = true;
+  }
+
+  void _resetNumberToInitialSuggestion() {
+    final suggestedNumber = _initialSuggestedNumber;
+    if (suggestedNumber == null) {
+      return;
+    }
+    _numberController.text = '$suggestedNumber';
+    _formKey.currentState?.validate();
   }
 
   @override
@@ -500,6 +692,130 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
     _titleController.dispose();
     _descriptionController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    if (_isPickingImage) {
+      return;
+    }
+
+    setState(() {
+      _isPickingImage = true;
+    });
+
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: _supportedImageExtensions.toList()..sort(),
+        allowMultiple: false,
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) {
+        return;
+      }
+
+      final file = result.files.single;
+      final extension = file.extension?.toLowerCase() ?? '';
+      if (!_supportedImageExtensions.contains(extension)) {
+        throw const _GuideImageProcessingException(
+          'Format foto belum didukung. Gunakan JPG, JPEG, PNG, atau WEBP.',
+        );
+      }
+      if (file.size <= 0) {
+        throw const _GuideImageProcessingException(
+          'Foto belum bisa dibaca. Pilih file lain.',
+        );
+      }
+      if (file.size > _maxSourceImageBytes) {
+        throw const _GuideImageProcessingException(
+          'Ukuran foto maksimal 8 MB sebelum diproses.',
+        );
+      }
+
+      final bytes = file.bytes;
+      if (bytes == null || bytes.isEmpty) {
+        throw const _GuideImageProcessingException(
+          'Foto belum bisa dibaca. Pilih file lain.',
+        );
+      }
+
+      final imageData = _buildCompressedImageData(bytes);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _imageData = imageData;
+        _imagePreviewBytes = _decodeDataImage(imageData);
+      });
+    } on _GuideImageProcessingException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      AppFeedback.error(context, error.message);
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      AppFeedback.error(context, 'Foto belum bisa dipilih. Coba lagi.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isPickingImage = false;
+        });
+      }
+    }
+  }
+
+  void _removeImage() {
+    setState(() {
+      _imageData = null;
+      _imagePreviewBytes = null;
+    });
+  }
+
+  String _buildCompressedImageData(Uint8List sourceBytes) {
+    final decoded = img.decodeImage(sourceBytes);
+    if (decoded == null) {
+      throw const _GuideImageProcessingException(
+        'Foto belum bisa diproses. Gunakan gambar lain.',
+      );
+    }
+
+    const widths = <int>[1280, 1080, 900, 720];
+    const qualities = <int>[82, 74, 66, 58];
+
+    for (final width in widths) {
+      final resized = decoded.width > width
+          ? img.copyResize(decoded, width: width)
+          : decoded;
+      for (final quality in qualities) {
+        final encoded = Uint8List.fromList(
+          img.encodeJpg(resized, quality: quality),
+        );
+        if (encoded.length <= _maxStoredImageBytes) {
+          return 'data:image/jpeg;base64,${base64Encode(encoded)}';
+        }
+      }
+    }
+
+    throw const _GuideImageProcessingException(
+      'Ukuran foto terlalu besar. Pilih foto lain yang lebih ringan.',
+    );
+  }
+
+  Uint8List? _decodeDataImage(String? imageData) {
+    if (imageData == null || imageData.isEmpty) {
+      return null;
+    }
+
+    final raw = imageData.startsWith('data:')
+        ? imageData.split(',').last
+        : imageData;
+    try {
+      return base64Decode(raw);
+    } on FormatException {
+      return null;
+    }
   }
 
   Future<void> _submit() async {
@@ -517,7 +833,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
       number: int.parse(_numberController.text.trim()),
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim(),
-      iconKey: _selectedIconKey,
+      imageData: _imageData,
     );
     try {
       await content.upsertGuideStep(step);
@@ -586,25 +902,78 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 18),
-              AppTextField(
-                label: 'Nomor urutan',
-                hintText: '1',
-                controller: _numberController,
-                isRequired: true,
-                keyboardType: TextInputType.number,
-                validator: (value) {
-                  final number = int.tryParse((value ?? '').trim());
-                  if (number == null || number <= 0) {
-                    return 'Nomor urutan harus lebih dari 0.';
-                  }
-                  if (content.isGuideNumberTaken(
-                    number,
-                    excludingId: widget.step?.id,
-                  )) {
-                    return 'Nomor urutan sudah dipakai langkah lain.';
-                  }
-                  return null;
-                },
+              RichText(
+                text: TextSpan(
+                  text: 'Nomor urutan',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                  children: [
+                    TextSpan(
+                      text: ' *',
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: Colors.red,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _numberController,
+                      keyboardType: TextInputType.number,
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: '${_initialSuggestedNumber ?? 1}',
+                      ),
+                      validator: (value) {
+                        final number = int.tryParse((value ?? '').trim());
+                        if (number == null || number <= 0) {
+                          return 'Nomor urutan harus lebih dari 0.';
+                        }
+                        if (content.isGuideNumberTaken(
+                          number,
+                          excludingId: widget.step?.id,
+                        )) {
+                          return 'Nomor urutan sudah dipakai langkah lain.';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                  if (widget.step == null) ...[
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: 'Kembalikan ke nomor default',
+                      child: SizedBox(
+                        width: 56,
+                        height: 56,
+                        child: IconButton(
+                          onPressed: _resetNumberToInitialSuggestion,
+                          icon: const Icon(Icons.refresh_rounded),
+                          color: AppColors.textSecondary,
+                          padding: EdgeInsets.zero,
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppColors.surfaceMuted,
+                            foregroundColor: AppColors.textSecondary,
+                            minimumSize: const Size(56, 56),
+                            side: const BorderSide(color: AppColors.border),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
               const SizedBox(height: 14),
               AppTextField(
@@ -628,35 +997,19 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
                     : null,
               ),
               const SizedBox(height: 14),
-              AppDropdownField<String>(
-                label: 'Ikon langkah',
-                isRequired: true,
-                value: _selectedIconKey,
-                items: AppIconCatalog.guideOptions
-                    .map(
-                      (option) => DropdownItem<String>(
-                        value: option.key,
-                        child: Row(
-                          children: [
-                            Icon(option.icon, color: AppColors.adminPrimary),
-                            const SizedBox(width: 10),
-                            Text(option.label),
-                          ],
-                        ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value == null) {
-                    return;
-                  }
-                  setState(() {
-                    _selectedIconKey = value;
-                  });
-                },
-                validator: (value) => value == null || value.isEmpty
-                    ? 'Ikon langkah wajib dipilih.'
-                    : null,
+              Text(
+                'Foto langkah',
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _GuideImagePickerCard(
+                imageBytes: _imagePreviewBytes,
+                isPickingImage: _isPickingImage,
+                onPick: _pickImage,
+                onRemove: _imagePreviewBytes == null ? null : _removeImage,
               ),
               const SizedBox(height: 16),
               AppPrimaryButton(

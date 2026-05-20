@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 class FeatureItem {
@@ -82,40 +85,54 @@ class GuideStep {
     required this.number,
     required this.title,
     required this.description,
-    required this.iconKey,
+    this.imageData,
   });
 
   final String id;
   final int number;
   final String title;
   final String description;
-  final String iconKey;
+  final String? imageData;
 
-  IconData get icon => AppIconCatalog.iconFor(iconKey);
+  bool get hasImage => imageBytes != null;
+
+  Uint8List? get imageBytes {
+    final raw = imageData;
+    if (raw == null || raw.isEmpty) {
+      return null;
+    }
+
+    final base64Segment = raw.startsWith('data:') ? raw.split(',').last : raw;
+    try {
+      return base64Decode(base64Segment);
+    } on FormatException {
+      return null;
+    }
+  }
 
   GuideStep copyWith({
     String? id,
     int? number,
     String? title,
     String? description,
-    String? iconKey,
+    String? imageData,
   }) {
     return GuideStep(
       id: id ?? this.id,
       number: number ?? this.number,
       title: title ?? this.title,
       description: description ?? this.description,
-      iconKey: iconKey ?? this.iconKey,
+      imageData: imageData ?? this.imageData,
     );
   }
 
   Map<String, dynamic> toJson() {
-    return {
+    return <String, dynamic>{
       'id': id,
       'number': number,
       'title': title,
       'description': description,
-      'iconKey': iconKey,
+      'imageData': (imageData == null || imageData!.isEmpty) ? null : imageData,
     };
   }
 
@@ -125,7 +142,7 @@ class GuideStep {
       number: json['number'] as int? ?? 1,
       title: json['title'] as String? ?? '',
       description: json['description'] as String? ?? '',
-      iconKey: json['iconKey'] as String? ?? 'guide_calm',
+      imageData: json['imageData'] as String?,
     );
   }
 }
@@ -156,6 +173,9 @@ class ReminderItem {
     ReminderTypeCatalog.checkup => 'Kontrol',
     _ => 'Tips',
   };
+
+  bool get showsDetailLabel =>
+      typeKey != ReminderTypeCatalog.tip && timeLabel.trim().isNotEmpty;
 
   ReminderItem copyWith({
     String? id,
@@ -210,10 +230,7 @@ class ReminderTypeCatalog {
 
   static const values = <String>[medicine, checkup, tip];
 
-  static String infer({
-    required String statusLabel,
-    required String iconKey,
-  }) {
+  static String infer({required String statusLabel, required String iconKey}) {
     if (iconKey == 'reminder_medicine') {
       return medicine;
     }
@@ -279,7 +296,6 @@ class AppContentDefaults {
       title: 'Tetap tenang dan pastikan anak aman',
       description:
           'Pindahkan benda keras atau tajam di sekitar anak agar tidak melukai tubuhnya saat kejang berlangsung.',
-      iconKey: 'guide_calm',
     ),
     GuideStep(
       id: 'guide-2',
@@ -287,7 +303,6 @@ class AppContentDefaults {
       title: 'Posisikan anak miring ke samping',
       description:
           'Posisi miring membantu jalan napas tetap terbuka dan mengurangi risiko tersedak saat ada air liur atau muntah.',
-      iconKey: 'guide_position',
     ),
     GuideStep(
       id: 'guide-3',
@@ -295,7 +310,6 @@ class AppContentDefaults {
       title: 'Longgarkan pakaian yang ketat',
       description:
           'Terutama di sekitar leher agar anak lebih nyaman dan pernapasan tidak terganggu.',
-      iconKey: 'guide_clothes',
     ),
     GuideStep(
       id: 'guide-4',
@@ -303,7 +317,6 @@ class AppContentDefaults {
       title: 'Jangan masukkan apa pun ke mulut anak',
       description:
           'Hindari sendok, jari, kain, atau obat oral saat kejang masih berlangsung.',
-      iconKey: 'guide_warning',
     ),
     GuideStep(
       id: 'guide-5',
@@ -311,7 +324,6 @@ class AppContentDefaults {
       title: 'Catat durasi dan kondisi anak',
       description:
           'Simpan waktu kejadian, durasi, suhu tubuh, dan tindakan yang dilakukan setelah kejang selesai.',
-      iconKey: 'guide_timer',
     ),
   ];
 
@@ -333,91 +345,10 @@ class AppContentDefaults {
     ReminderItem(
       id: 'reminder-tip',
       title: 'Tips Harian',
-      description: 'Simpan catatan suhu tubuh dan durasi kejadian bila kejang muncul kembali.',
+      description:
+          'Simpan catatan suhu tubuh dan durasi kejadian bila kejang muncul kembali.',
       timeLabel: 'Baca sekarang',
       typeKey: ReminderTypeCatalog.tip,
     ),
   ];
-}
-
-class IconOption {
-  const IconOption({
-    required this.key,
-    required this.label,
-    required this.icon,
-  });
-
-  final String key;
-  final String label;
-  final IconData icon;
-}
-
-class AppIconCatalog {
-  const AppIconCatalog._();
-
-  static const guideOptions = <IconOption>[
-    IconOption(
-      key: 'guide_calm',
-      label: 'Tenang',
-      icon: Icons.self_improvement_rounded,
-    ),
-    IconOption(
-      key: 'guide_position',
-      label: 'Posisi',
-      icon: Icons.screen_rotation_alt_rounded,
-    ),
-    IconOption(
-      key: 'guide_clothes',
-      label: 'Pakaian',
-      icon: Icons.checkroom_rounded,
-    ),
-    IconOption(
-      key: 'guide_warning',
-      label: 'Peringatan',
-      icon: Icons.do_not_disturb_alt_rounded,
-    ),
-    IconOption(
-      key: 'guide_timer',
-      label: 'Timer',
-      icon: Icons.timer_outlined,
-    ),
-  ];
-
-  static const reminderOptions = <IconOption>[
-    IconOption(
-      key: 'reminder_medicine',
-      label: 'Obat',
-      icon: Icons.medication_liquid_outlined,
-    ),
-    IconOption(
-      key: 'reminder_doctor',
-      label: 'Dokter',
-      icon: Icons.calendar_month_outlined,
-    ),
-    IconOption(
-      key: 'reminder_info',
-      label: 'Tips',
-      icon: Icons.tips_and_updates_outlined,
-    ),
-    IconOption(
-      key: 'reminder_alert',
-      label: 'Alarm',
-      icon: Icons.notifications_active_outlined,
-    ),
-  ];
-
-  static IconData iconFor(String key) {
-    return switch (key) {
-      'guide_calm' => Icons.self_improvement_rounded,
-      'guide_position' => Icons.screen_rotation_alt_rounded,
-      'guide_clothes' => Icons.checkroom_rounded,
-      'guide_warning' => Icons.do_not_disturb_alt_rounded,
-      'guide_timer' => Icons.timer_outlined,
-      'reminder_medicine' => Icons.medication_liquid_outlined,
-      'reminder_doctor' => Icons.calendar_month_outlined,
-      'reminder_info' => Icons.tips_and_updates_outlined,
-      'reminder_alert' => Icons.notifications_active_outlined,
-      _ => Icons.info_outline_rounded,
-    };
-  }
 }

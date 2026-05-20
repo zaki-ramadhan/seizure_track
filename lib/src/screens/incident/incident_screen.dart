@@ -84,7 +84,10 @@ class _IncidentScreenState extends State<IncidentScreen> {
     final session = AppSessionScope.of(context);
     final activeChild = session.activeChild;
     if (activeChild == null) {
-      AppFeedback.warning(context, 'Pilih atau tambahkan data anak terlebih dahulu.');
+      AppFeedback.warning(
+        context,
+        'Pilih atau tambahkan data anak terlebih dahulu.',
+      );
       return;
     }
 
@@ -98,18 +101,32 @@ class _IncidentScreenState extends State<IncidentScreen> {
         'Lainnya: ${_otherActionController.text.trim()}',
     ];
 
-    await _cacheService.saveIncidentRecord(
-      IncidentRecord(
-        childId: activeChild.id,
-        childName: activeChild.name,
-        date: _dateController.text.trim(),
-        time: _timeController.text.trim(),
-        duration: _durationNotifier.value ?? '',
-        temperature: _temperatureController.text.trim(),
-        actions: actionItems,
-        notes: _notesController.text.trim(),
-      ),
-    );
+    try {
+      await _cacheService.saveIncidentRecord(
+        IncidentRecord(
+          childId: activeChild.id,
+          childName: activeChild.name,
+          date: _dateController.text.trim(),
+          time: _timeController.text.trim(),
+          duration: _durationNotifier.value ?? '',
+          temperature: _temperatureController.text.trim(),
+          actions: actionItems,
+          notes: _notesController.text.trim(),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _isSubmitting = false;
+      });
+      AppFeedback.error(
+        context,
+        'Catatan kejadian belum bisa disimpan. Coba lagi.',
+      );
+      return;
+    }
 
     if (!mounted) {
       return;
@@ -256,7 +273,21 @@ class _IncidentScreenState extends State<IncidentScreen> {
                   if (value == null || value == session.activeChildId) {
                     return;
                   }
-                  await session.selectActiveChild(value);
+                  final selectedChild = childProfiles.firstWhere(
+                    (child) => child.id == value,
+                  );
+                  final message = await session.selectActiveChild(value);
+                  if (!context.mounted) {
+                    return;
+                  }
+                  if (message != null) {
+                    AppFeedback.error(context, message);
+                    return;
+                  }
+                  AppFeedback.success(
+                    context,
+                    '${selectedChild.name} sekarang menjadi anak aktif.',
+                  );
                 },
                 validator: (value) => value == null || value.isEmpty
                     ? 'Data anak wajib dipilih.'
@@ -266,14 +297,20 @@ class _IncidentScreenState extends State<IncidentScreen> {
             ],
             if (session.activeChild != null) ...[
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.surfaceMuted,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.child_care_outlined, color: AppColors.primary),
+                    const Icon(
+                      Icons.child_care_outlined,
+                      color: AppColors.primary,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -477,10 +514,7 @@ class _IncidentHistoryActionButton extends StatelessWidget {
         final count = snapshot.data?.length ?? 0;
         return IconButton(
           onPressed: onTap,
-          icon: _AppBarBadgeIcon(
-            icon: Icons.history_rounded,
-            count: count,
-          ),
+          icon: _AppBarBadgeIcon(icon: Icons.history_rounded, count: count),
         );
       },
     );
@@ -488,10 +522,7 @@ class _IncidentHistoryActionButton extends StatelessWidget {
 }
 
 class _AppBarBadgeIcon extends StatelessWidget {
-  const _AppBarBadgeIcon({
-    required this.icon,
-    required this.count,
-  });
+  const _AppBarBadgeIcon({required this.icon, required this.count});
 
   final IconData icon;
   final int count;

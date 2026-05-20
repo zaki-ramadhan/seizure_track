@@ -55,8 +55,12 @@ class AccountScreen extends StatelessWidget {
                 return;
               }
 
-              await session.logout();
+              final message = await session.logout();
               if (!context.mounted) {
+                return;
+              }
+              if (message != null) {
+                AppFeedback.error(context, message);
                 return;
               }
               AppFeedback.queueSuccess('Berhasil keluar akun.');

@@ -67,7 +67,20 @@ class ManageChildrenScreen extends StatelessWidget {
               child: _ChildCard(
                 childProfile: child,
                 isActive: child.id == activeChildId,
-                onSelect: () => session.selectActiveChild(child.id),
+                onSelect: () async {
+                  final message = await session.selectActiveChild(child.id);
+                  if (!context.mounted) {
+                    return;
+                  }
+                  if (message != null) {
+                    AppFeedback.error(context, message);
+                    return;
+                  }
+                  AppFeedback.success(
+                    context,
+                    '${child.name} sekarang menjadi anak aktif.',
+                  );
+                },
                 onEdit: () => _showChildForm(context, child: child),
                 onDelete: () => _confirmDelete(context, child),
               ),

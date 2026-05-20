@@ -4,7 +4,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'screens/admin/admin_account_screen.dart';
 import 'screens/admin/admin_dashboard_screen.dart';
 import 'screens/admin/admin_guides_screen.dart';
-import 'screens/admin/admin_login_screen.dart';
 import 'screens/admin/admin_notifications_screen.dart';
 import 'screens/admin/admin_topics_screen.dart';
 import 'screens/account/account_screen.dart';
@@ -53,7 +52,6 @@ class SeizureTrackApp extends StatelessWidget {
       WelcomeScreen.routeName: (context) => const WelcomeScreen(),
       LoginScreen.routeName: (context) => const LoginScreen(),
       RegisterScreen.routeName: (context) => const RegisterScreen(),
-      AdminLoginScreen.routeName: (context) => const AdminLoginScreen(),
       AdminAccountScreen.routeName: (context) => const AdminAccountScreen(),
       AdminDashboardScreen.routeName: (context) => const AdminDashboardScreen(),
       AdminTopicsScreen.routeName: (context) => const AdminTopicsScreen(),

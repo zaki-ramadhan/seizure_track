@@ -131,11 +131,34 @@ class _AdminTopicsScreenState extends State<AdminTopicsScreen> {
       return;
     }
 
-    await content.deleteEducationTopic(topic.id);
-    if (!context.mounted) {
-      return;
+    try {
+      await content.deleteEducationTopic(topic.id);
+      if (!context.mounted) {
+        return;
+      }
+      AppFeedback.success(context, 'Materi berhasil dihapus.');
+    } on TimeoutException {
+      if (!context.mounted) {
+        return;
+      }
+      AppFeedback.error(
+        context,
+        'Penghapusan memakan waktu terlalu lama. Coba lagi.',
+      );
+    } on FirebaseException catch (error) {
+      if (!context.mounted) {
+        return;
+      }
+      AppFeedback.error(
+        context,
+        firebaseActionErrorMessage(error, actionLabel: 'menghapus materi'),
+      );
+    } catch (_) {
+      if (!context.mounted) {
+        return;
+      }
+      AppFeedback.error(context, 'Materi belum bisa dihapus. Coba lagi.');
     }
-    AppFeedback.success(context, 'Materi berhasil dihapus.');
   }
 
   Future<void> _showTopicForm(
