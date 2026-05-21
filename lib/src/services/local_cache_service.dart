@@ -17,6 +17,7 @@ class LocalCacheService {
   static const _guideStepsKey = 'guide_steps';
   static const _remindersKey = 'reminders';
   static const _readReminderIdsKey = 'read_reminder_ids';
+  static const _dismissedReminderIdsKey = 'dismissed_reminder_ids';
   static const _scheduleNotificationHistoryKey =
       'schedule_notification_history';
   static const _scheduleNotificationCursorKey = 'schedule_notification_cursor';
@@ -132,6 +133,7 @@ class LocalCacheService {
     await prefs.remove(_scheduleNotificationHistoryKey);
     await prefs.remove(_scheduleNotificationCursorKey);
     await prefs.remove(_readReminderIdsKey);
+    await prefs.remove(_dismissedReminderIdsKey);
     await prefs.remove(_readIncidentRecordIdsKey);
   }
 
@@ -273,6 +275,21 @@ class LocalCacheService {
     final readIds = await getReadReminderIds();
     final readSet = readIds.toSet();
     return ids.where((item) => !readSet.contains(item)).length;
+  }
+
+  Future<List<String>> getDismissedReminderIds() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(_dismissedReminderIdsKey) ?? const [];
+  }
+
+  Future<void> dismissReminderIds(List<String> ids) async {
+    final prefs = await SharedPreferences.getInstance();
+    final current = prefs.getStringList(_dismissedReminderIdsKey) ?? const [];
+    final merged = {...current, ...ids.where((item) => item.trim().isNotEmpty)};
+    await prefs.setStringList(
+      _dismissedReminderIdsKey,
+      merged.toList(growable: false),
+    );
   }
 
   Future<List<String>> getReadIncidentRecordIds() async {

@@ -252,10 +252,12 @@ class _IncidentScreenState extends State<IncidentScreen> {
       _isSubmitting = false;
     });
     final successMessage = switch (notificationPermissionStatus) {
+      DeviceNotificationPermissionStatus.limited =>
+        'Catatan tersimpan. Pengingat jadwal tetap akan dijadwalkan, tetapi agar muncul lebih tepat waktu aktifkan pengingat jadwal untuk aplikasi ini di pengaturan perangkat.',
       DeviceNotificationPermissionStatus.denied =>
-        'Catatan tersimpan. Aktifkan izin notifikasi di pengaturan perangkat agar pengingat jadwal bisa muncul.',
+        'Catatan tersimpan. Aktifkan notifikasi untuk aplikasi ini di pengaturan perangkat agar pengingat jadwal bisa muncul.',
       DeviceNotificationPermissionStatus.unavailable =>
-        'Catatan tersimpan. Layanan notifikasi perangkat belum siap, jadi pengingat jadwal belum aktif.',
+        'Catatan tersimpan. Jika pengingat jadwal belum aktif, tutup lalu buka ulang aplikasi, lalu aktifkan notifikasi dan pengingat jadwal di pengaturan perangkat.',
       _ => _isEditing
         ? _draftSchedules.isEmpty
               ? 'Catatan kejadian berhasil diperbarui.'

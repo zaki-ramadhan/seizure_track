@@ -6,6 +6,7 @@ import '../../services/local_cache_service.dart';
 import '../../state/app_content_controller.dart';
 import '../../state/app_session.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/app_feedback.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/content_cards.dart';
@@ -66,6 +67,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     });
   }
 
+  Future<void> _clearVisibleNotifications() async {
+    final reminders = await _loadMergedNotifications();
+    if (reminders.isEmpty || !mounted) {
+      return;
+    }
+    await LocalCacheService().dismissReminderIds(
+      reminders.map((item) => item.id).toList(growable: false),
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _notificationsFuture = _loadMergedNotifications(markAsRead: true);
+    });
+    await AppFeedback.success(context, 'Notifikasi berhasil dibersihkan.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = AppSessionScope.of(context);
@@ -113,7 +131,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     child: ReminderTile(item: item),
                   ),
                 ),
-              const SizedBox(height: 24),
+              if (reminders.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                AppSecondaryButton(
+                  label: 'Bersihkan Notifikasi',
+                  icon: Icons.delete_sweep_rounded,
+                  onPressed: _clearVisibleNotifications,
+                  foregroundColor: AppColors.textPrimary,
+                ),
+                const SizedBox(height: 24),
+              ],
               AppPrimaryButton(
                 label: 'Lihat Semua Notifikasi',
                 onPressed: _openHistory,

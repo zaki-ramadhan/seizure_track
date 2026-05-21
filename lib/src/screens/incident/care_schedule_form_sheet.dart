@@ -192,10 +192,19 @@ class _CareScheduleFormSheetState extends State<_CareScheduleFormSheet> {
         .map((item) => item.text.trim())
         .where((item) => item.isNotEmpty)
         .toList(growable: false);
+    final scheduledAt = _isMedicine ? null : _buildScheduledAt();
     if (_isMedicine && reminderTimes.toSet().length != reminderTimes.length) {
       AppFeedback.warning(
         context,
         'Jam pengingat obat tidak boleh sama agar notifikasi tidak bentrok.',
+      );
+      return;
+    }
+    if (scheduledAt != null &&
+        !scheduledAt.isAfter(DateTime.now().add(const Duration(minutes: 1)))) {
+      AppFeedback.warning(
+        context,
+        'Pilih jadwal kontrol minimal 1 menit ke depan agar notifikasi bisa dijadwalkan dengan benar.',
       );
       return;
     }
@@ -225,7 +234,7 @@ class _CareScheduleFormSheetState extends State<_CareScheduleFormSheet> {
             childId: activeChild.id,
             typeKey: CareScheduleTypeCatalog.checkup,
             title: _titleController.text.trim(),
-            scheduledAtIso: _buildScheduledAtIso(),
+            scheduledAtIso: scheduledAt!.toIso8601String(),
             notes: _notesController.text.trim(),
           );
 
@@ -272,15 +281,17 @@ class _CareScheduleFormSheetState extends State<_CareScheduleFormSheet> {
         DeviceNotificationPermissionStatus.granted => _isEditing
             ? 'Jadwal berhasil diperbarui.'
             : 'Jadwal berhasil ditambahkan.',
+        DeviceNotificationPermissionStatus.limited =>
+          'Jadwal tersimpan. Pengingat tetap akan dijadwalkan, tetapi agar muncul lebih tepat waktu aktifkan pengingat jadwal untuk aplikasi ini di pengaturan perangkat.',
         DeviceNotificationPermissionStatus.denied =>
-          'Jadwal tersimpan. Aktifkan izin notifikasi di pengaturan perangkat agar pengingat bisa muncul.',
+          'Jadwal tersimpan. Aktifkan notifikasi untuk aplikasi ini di pengaturan perangkat agar pengingat bisa muncul.',
         DeviceNotificationPermissionStatus.unavailable =>
-          'Jadwal tersimpan, tetapi layanan notifikasi perangkat belum siap. Tutup lalu buka ulang aplikasi dan coba lagi.',
+          'Jadwal tersimpan. Jika pengingat belum aktif, tutup lalu buka ulang aplikasi, lalu aktifkan notifikasi dan pengingat jadwal di pengaturan perangkat.',
       },
     );
   }
 
-  String _buildScheduledAtIso() {
+  DateTime _buildScheduledAt() {
     final formatter = DateFormat('d MMMM yyyy', 'id_ID');
     final date = formatter.parse(_dateController.text.trim());
     final timeParts = _timeController.text.trim().split(':');
@@ -292,7 +303,7 @@ class _CareScheduleFormSheetState extends State<_CareScheduleFormSheet> {
       date.day,
       hour,
       minute,
-    ).toIso8601String();
+    );
   }
 
   @override
@@ -460,8 +471,8 @@ class _CareScheduleFormSheetState extends State<_CareScheduleFormSheet> {
                 child: Text(
                   widget.persistOnSubmit
                       ? _isMedicine
-                            ? 'Setelah disimpan, pengingat obat akan dijadwalkan sebagai notifikasi perangkat sesuai jam yang Anda pilih.'
-                            : 'Setelah disimpan, jadwal kontrol akan dijadwalkan sebagai notifikasi perangkat pada waktu yang Anda pilih.'
+                            ? 'Saat Anda menyimpan, aplikasi akan meminta izin notifikasi bila belum aktif. Izinkan notifikasi dan pengingat jadwal agar pengingat obat muncul tepat waktu. Jika jam hari ini sudah lewat, pengingat pertama akan mulai besok.'
+                            : 'Saat Anda menyimpan, aplikasi akan meminta izin notifikasi bila belum aktif. Izinkan notifikasi dan pengingat jadwal agar pengingat kontrol muncul tepat waktu.'
                       : _isMedicine
                       ? 'Jadwal obat ini akan ikut tersimpan saat Anda menekan tombol simpan catatan kejadian.'
                       : 'Jadwal kontrol ini akan ikut tersimpan saat Anda menekan tombol simpan catatan kejadian.',

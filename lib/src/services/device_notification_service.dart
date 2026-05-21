@@ -9,7 +9,12 @@ import '../models/care_schedule.dart';
 import '../data/app_content.dart';
 import 'local_cache_service.dart';
 
-enum DeviceNotificationPermissionStatus { granted, denied, unavailable }
+enum DeviceNotificationPermissionStatus {
+  granted,
+  limited,
+  denied,
+  unavailable,
+}
 
 class DeviceNotificationService {
   DeviceNotificationService._();
@@ -19,9 +24,9 @@ class DeviceNotificationService {
 
   static const _medicineChannelId = 'medicine_schedule_channel';
   static const _checkupChannelId = 'checkup_schedule_channel';
-  static const _defaultNotificationIcon = 'ic_notification';
+  static const _defaultNotificationIcon = 'notification_icon';
   static const _largeNotificationIcon = DrawableResourceAndroidBitmap(
-    'ic_launcher',
+    'notification_large_icon',
   );
 
   final FlutterLocalNotificationsPlugin _plugin =
@@ -29,6 +34,7 @@ class DeviceNotificationService {
   final LocalCacheService _cacheService = LocalCacheService();
   bool _isInitialized = false;
   bool _isPluginReady = false;
+  bool _canUseExactAlarms = false;
   String? _lastInitializationError;
 
   Future<void> initialize() async {
@@ -57,6 +63,7 @@ class DeviceNotificationService {
       );
       _isPluginReady = true;
       _isInitialized = true;
+      _canUseExactAlarms = false;
       _lastInitializationError = null;
     } catch (error, stackTrace) {
       debugPrint('DeviceNotificationService.initialize failed: $error');
@@ -93,8 +100,9 @@ class DeviceNotificationService {
       }
 
       final exactAlarmRequested = await android.requestExactAlarmsPermission();
+      _canUseExactAlarms = exactAlarmRequested == true;
       if (exactAlarmRequested == false) {
-        return DeviceNotificationPermissionStatus.denied;
+        return DeviceNotificationPermissionStatus.limited;
       }
       return DeviceNotificationPermissionStatus.granted;
     }
@@ -124,6 +132,7 @@ class DeviceNotificationService {
     required List<ReminderItem> tipReminders,
   }) async {
     await refreshInAppNotificationHistory(user);
+    final dismissedIds = (await _cacheService.getDismissedReminderIds()).toSet();
     final scheduleItems = (await _cacheService.getScheduleNotificationHistoryMaps())
         .map(ReminderItem.fromJson)
         .toList(growable: false);
@@ -133,7 +142,7 @@ class DeviceNotificationService {
     ];
     final deduped = <String, ReminderItem>{};
     for (final item in merged) {
-      if (item.id.trim().isEmpty) {
+      if (item.id.trim().isEmpty || dismissedIds.contains(item.id)) {
         continue;
       }
       deduped[item.id] = item;
@@ -255,7 +264,7 @@ class DeviceNotificationService {
           ),
           iOS: const DarwinNotificationDetails(),
         ),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        androidScheduleMode: _androidScheduleMode,
       );
       return;
     }
@@ -285,11 +294,15 @@ class DeviceNotificationService {
           ),
           iOS: const DarwinNotificationDetails(),
         ),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        androidScheduleMode: _androidScheduleMode,
         matchDateTimeComponents: DateTimeComponents.time,
       );
     }
   }
+
+  AndroidScheduleMode get _androidScheduleMode => _canUseExactAlarms
+      ? AndroidScheduleMode.exactAllowWhileIdle
+      : AndroidScheduleMode.inexactAllowWhileIdle;
 
   String _buildCheckupTitle(CareSchedule schedule, String? childName) {
     final normalizedChildName = _normalizePersonName(childName);
