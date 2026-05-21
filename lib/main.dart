@@ -94,7 +94,7 @@ class _SeizureTrackStartupAppState extends State<_SeizureTrackStartupApp> {
       }
       if (hadPersistedAdminSession) {
         AppFeedback.queueInfo(
-          'Untuk keamanan, admin perlu login ulang saat aplikasi dibuka kembali.',
+          'Untuk keamanan, silakan login ulang saat aplikasi dibuka kembali.',
         );
       }
       try {
