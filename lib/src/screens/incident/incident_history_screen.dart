@@ -45,7 +45,11 @@ class _IncidentHistoryScreenState extends State<IncidentHistoryScreen> {
     if (activeChildId == null || activeChildId.isEmpty) {
       return const [];
     }
-    return _cacheService.getIncidentRecordsByChildId(activeChildId);
+    final records = await _cacheService.getIncidentRecordsByChildId(activeChildId);
+    await _cacheService.markIncidentRecordIdsRead(
+      records.map((item) => item.id).toList(growable: false),
+    );
+    return records;
   }
 
   void _reload() {

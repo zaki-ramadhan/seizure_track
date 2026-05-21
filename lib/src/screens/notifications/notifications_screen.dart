@@ -40,40 +40,30 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }) async {
     final content = AppContentScope.of(context);
     final session = AppSessionScope.of(context);
-    await DeviceNotificationService.instance.refreshInAppNotificationHistory(
-      session.currentUser,
-    );
-    final scheduleItems =
-        (await LocalCacheService().getScheduleNotificationHistoryMaps())
-            .map(ReminderItem.fromJson)
-            .toList(growable: false);
-    final merged = <ReminderItem>[
-      ...scheduleItems,
-      ...content.primaryReminders,
-    ];
-    final deduped = <String, ReminderItem>{};
-    for (final item in merged) {
-      if (item.id.trim().isEmpty) {
-        continue;
-      }
-      deduped[item.id] = item;
-    }
-    final items = deduped.values.toList(growable: false);
-    items.sort((a, b) {
-      final right =
-          DateTime.tryParse(b.createdAtIso) ??
-          DateTime.fromMillisecondsSinceEpoch(0);
-      final left =
-          DateTime.tryParse(a.createdAtIso) ??
-          DateTime.fromMillisecondsSinceEpoch(0);
-      return right.compareTo(left);
-    });
-    if (markAsRead) {
+    final items = await DeviceNotificationService.instance
+        .loadMergedInAppNotifications(
+          user: session.currentUser,
+          tipReminders: content.primaryReminders,
+        );
+    if (markAsRead && items.isNotEmpty) {
       await LocalCacheService().markReminderIdsRead(
         items.map((item) => item.id).toList(growable: false),
       );
     }
     return items;
+  }
+
+  Future<void> _openHistory() async {
+    await Navigator.pushNamed(
+      context,
+      NotificationHistoryScreen.routeName,
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _notificationsFuture = _loadMergedNotifications(markAsRead: true);
+    });
   }
 
   @override
@@ -126,12 +116,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               const SizedBox(height: 24),
               AppPrimaryButton(
                 label: 'Lihat Semua Notifikasi',
-                onPressed: () {
-                  Navigator.pushNamed(
-                    context,
-                    NotificationHistoryScreen.routeName,
-                  );
-                },
+                onPressed: _openHistory,
               ),
             ],
           );

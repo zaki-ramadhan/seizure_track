@@ -80,8 +80,8 @@ class FormValidators {
     if (number == null) {
       return 'Suhu tubuh harus berupa angka.';
     }
-    if (number < 35 || number > 45) {
-      return 'Suhu tubuh harus di rentang 35-45 C.';
+    if (number < 30 || number > 50) {
+      return 'Suhu tubuh harus di rentang 30-50 C.';
     }
     return null;
   }

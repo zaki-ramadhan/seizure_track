@@ -289,7 +289,7 @@ class _SplashContent extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Menyiapkan aplikasi...',
+                        'Tunggu sebentar...',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: AppColors.textSecondary,

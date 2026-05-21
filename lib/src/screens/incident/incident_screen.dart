@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../models/care_schedule.dart';
 import '../../models/incident_record.dart';
+import '../../services/device_notification_service.dart';
 import '../../services/local_cache_service.dart';
 import '../../state/app_session.dart';
 import '../../theme/app_colors.dart';
@@ -36,9 +37,9 @@ class IncidentScreen extends StatefulWidget {
 
 class _IncidentScreenState extends State<IncidentScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _dateController = TextEditingController(text: '12 Mei 2026');
-  final _timeController = TextEditingController(text: '10:15');
-  final _temperatureController = TextEditingController(text: '39.2');
+  final _dateController = TextEditingController();
+  final _timeController = TextEditingController();
+  final _temperatureController = TextEditingController();
   final _otherActionController = TextEditingController();
   final _notesController = TextEditingController();
   final _durationNotifier = ValueNotifier<String?>('1 - 3 menit');
@@ -48,6 +49,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
   bool _submitted = false;
   bool _isSubmitting = false;
   bool _didLoadInitialValues = false;
+  int _historyBadgeVersion = 0;
   IncidentRecord? _editingRecord;
 
   final Set<String> selectedActions = {'Miringkan badan', 'Longgarkan pakaian'};
@@ -71,6 +73,12 @@ class _IncidentScreenState extends State<IncidentScreen> {
     '45 menit - 1 jam',
     'Lebih dari 1 jam',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _resetCreateFormFields();
+  }
 
   @override
   void dispose() {
@@ -168,11 +176,16 @@ class _IncidentScreenState extends State<IncidentScreen> {
       if (selectedActions.contains('Lainnya'))
         'Lainnya: ${_otherActionController.text.trim()}',
     ];
+    final normalizedSchedules = _draftSchedules
+        .map((item) => item.copyWith(childId: activeChild.id))
+        .toList(growable: false);
+    DeviceNotificationPermissionStatus? notificationPermissionStatus;
 
     try {
-      final normalizedSchedules = _draftSchedules
-          .map((item) => item.copyWith(childId: activeChild.id))
-          .toList(growable: false);
+      if (normalizedSchedules.isNotEmpty) {
+        notificationPermissionStatus = await DeviceNotificationService.instance
+            .requestPermissionsIfNeeded();
+      }
       if (normalizedSchedules.isNotEmpty) {
         final scheduleError = await session.upsertCareSchedules(
           normalizedSchedules,
@@ -238,31 +251,31 @@ class _IncidentScreenState extends State<IncidentScreen> {
     setState(() {
       _isSubmitting = false;
     });
-    final successMessage = _isEditing
+    final successMessage = switch (notificationPermissionStatus) {
+      DeviceNotificationPermissionStatus.denied =>
+        'Catatan tersimpan. Aktifkan izin notifikasi di pengaturan perangkat agar pengingat jadwal bisa muncul.',
+      DeviceNotificationPermissionStatus.unavailable =>
+        'Catatan tersimpan. Layanan notifikasi perangkat belum siap, jadi pengingat jadwal belum aktif.',
+      _ => _isEditing
         ? _draftSchedules.isEmpty
               ? 'Catatan kejadian berhasil diperbarui.'
               : 'Catatan kejadian dan jadwal terkait berhasil diperbarui.'
         : _draftSchedules.isEmpty
-        ? 'Catatan kejadian berhasil disimpan offline.'
-        : 'Catatan kejadian dan jadwal terkait berhasil disimpan.';
+        ? 'Catatan kejadian berhasil disimpan.'
+        : 'Catatan kejadian dan jadwal terkait berhasil disimpan.',
+    };
 
     if (_isEditing) {
       Navigator.pop(context, successMessage);
       return;
     }
 
+    setState(() {
+      _historyBadgeVersion += 1;
+    });
     AppFeedback.success(context, successMessage);
 
-    setState(() {
-      _submitted = false;
-      selectedActions
-        ..clear()
-        ..addAll(const ['Miringkan badan', 'Longgarkan pakaian']);
-      _draftSchedules.clear();
-    });
-    _durationNotifier.value = durationOptions[2];
-    _otherActionController.clear();
-    _notesController.clear();
+    setState(_resetCreateFormFields);
   }
 
   Future<void> _pickDate() async {
@@ -312,6 +325,23 @@ class _IncidentScreenState extends State<IncidentScreen> {
     }
   }
 
+  void _resetCreateFormFields() {
+    final now = DateTime.now();
+    _dateController.text = DateFormat('d MMMM yyyy', 'id_ID').format(now);
+    _timeController.text =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    _temperatureController.clear();
+    _otherActionController.clear();
+    _notesController.clear();
+    _durationNotifier.value = durationOptions[1];
+    selectedActions
+      ..clear()
+      ..addAll(const ['Miringkan badan', 'Longgarkan pakaian']);
+    _draftSchedules.clear();
+    _initialRelatedScheduleIds.clear();
+    _submitted = false;
+  }
+
   Future<void> _openScheduleDraftSheet(
     String typeKey, {
     CareSchedule? schedule,
@@ -349,6 +379,16 @@ class _IncidentScreenState extends State<IncidentScreen> {
     AppFeedback.success(context, 'Draft jadwal dihapus dari catatan ini.');
   }
 
+  Future<void> _openIncidentHistory() async {
+    await Navigator.pushNamed(context, IncidentHistoryScreen.routeName);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _historyBadgeVersion += 1;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = AppSessionScope.of(context);
@@ -366,9 +406,8 @@ class _IncidentScreenState extends State<IncidentScreen> {
         if (!_isEditing)
           _IncidentHistoryActionButton(
             childId: session.activeChildId,
-            onTap: () {
-              Navigator.pushNamed(context, IncidentHistoryScreen.routeName);
-            },
+            refreshVersion: _historyBadgeVersion,
+            onTap: _openIncidentHistory,
           ),
       ],
       child: Form(
@@ -501,7 +540,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
                     Navigator.pop(context);
                     return;
                   }
-                  Navigator.pushNamed(context, IncidentHistoryScreen.routeName);
+                  _openIncidentHistory();
                 },
               ),
               const SizedBox(height: 16),
@@ -747,25 +786,72 @@ class _IncidentScreenState extends State<IncidentScreen> {
   }
 }
 
-class _IncidentHistoryActionButton extends StatelessWidget {
+class _IncidentHistoryActionButton extends StatefulWidget {
   const _IncidentHistoryActionButton({
     required this.childId,
+    required this.refreshVersion,
     required this.onTap,
   });
 
   final String? childId;
-  final VoidCallback onTap;
+  final int refreshVersion;
+  final Future<void> Function() onTap;
+
+  @override
+  State<_IncidentHistoryActionButton> createState() =>
+      _IncidentHistoryActionButtonState();
+}
+
+class _IncidentHistoryActionButtonState
+    extends State<_IncidentHistoryActionButton> {
+  late Future<int> _unreadCountFuture;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _refreshUnreadCount();
+  }
+
+  @override
+  void didUpdateWidget(covariant _IncidentHistoryActionButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.childId != widget.childId ||
+        oldWidget.refreshVersion != widget.refreshVersion) {
+      _refreshUnreadCount();
+    }
+  }
+
+  void _refreshUnreadCount() {
+    _unreadCountFuture = _loadUnreadCount();
+  }
+
+  Future<int> _loadUnreadCount() async {
+    final childId = widget.childId;
+    if (childId == null || childId.isEmpty) {
+      return 0;
+    }
+    final records = await LocalCacheService().getIncidentRecordsByChildId(childId);
+    return LocalCacheService().getUnreadIncidentRecordCount(
+      records.map((item) => item.id).toList(growable: false),
+    );
+  }
+
+  Future<void> _handleTap() async {
+    await widget.onTap();
+    if (!mounted) {
+      return;
+    }
+    setState(_refreshUnreadCount);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<IncidentRecord>>(
-      future: childId == null
-          ? Future.value(const [])
-          : LocalCacheService().getIncidentRecordsByChildId(childId!),
+    return FutureBuilder<int>(
+      future: _unreadCountFuture,
       builder: (context, snapshot) {
-        final count = snapshot.data?.length ?? 0;
+        final count = snapshot.data ?? 0;
         return IconButton(
-          onPressed: onTap,
+          onPressed: _handleTap,
           icon: _AppBarBadgeIcon(icon: Icons.history_rounded, count: count),
         );
       },

@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../data/app_content.dart';
 import '../models/app_user.dart';
 import '../services/device_notification_service.dart';
-import '../services/local_cache_service.dart';
 import '../state/app_content_controller.dart';
 import '../state/app_session.dart';
 import '../screens/account/account_screen.dart';
@@ -44,10 +42,10 @@ class AppShell extends StatelessWidget {
       if (showNotificationAction)
         _NotificationActionButton(
           currentUser: session.currentUser,
-          onTap: () {
+          onTap: () async {
             final currentRoute = ModalRoute.of(context)?.settings.name;
-            if (currentRoute != '/notifications') {
-              Navigator.pushNamed(context, '/notifications');
+            if (currentRoute != NotificationsScreen.routeName) {
+              await Navigator.pushNamed(context, NotificationsScreen.routeName);
             }
           },
         ),
@@ -169,25 +167,54 @@ class AppShell extends StatelessWidget {
   }
 }
 
-class _NotificationActionButton extends StatelessWidget {
+class _NotificationActionButton extends StatefulWidget {
   const _NotificationActionButton({
     required this.currentUser,
     required this.onTap,
   });
 
   final AppUser? currentUser;
-  final VoidCallback onTap;
+  final Future<void> Function() onTap;
+
+  @override
+  State<_NotificationActionButton> createState() =>
+      _NotificationActionButtonState();
+}
+
+class _NotificationActionButtonState extends State<_NotificationActionButton> {
+  late Future<int> _unreadCountFuture;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _refreshUnreadCount();
+  }
+
+  void _refreshUnreadCount() {
+    final content = AppContentScope.of(context);
+    _unreadCountFuture = DeviceNotificationService.instance
+        .loadUnreadInAppNotificationCount(
+          user: widget.currentUser,
+          tipReminders: content.primaryReminders,
+        );
+  }
+
+  Future<void> _handleTap() async {
+    await widget.onTap();
+    if (!mounted) {
+      return;
+    }
+    setState(_refreshUnreadCount);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final content = AppContentScope.of(context);
-
     return FutureBuilder<int>(
-      future: _loadUnreadCount(content.primaryReminders),
+      future: _unreadCountFuture,
       builder: (context, snapshot) {
         final count = snapshot.data ?? 0;
         return IconButton(
-          onPressed: onTap,
+          onPressed: _handleTap,
           icon: _IconBadge(
             icon: Icons.notifications_none_rounded,
             count: count,
@@ -197,21 +224,6 @@ class _NotificationActionButton extends StatelessWidget {
     );
   }
 
-  Future<int> _loadUnreadCount(List<ReminderItem> tips) async {
-    await DeviceNotificationService.instance.refreshInAppNotificationHistory(
-      currentUser,
-    );
-    final cache = LocalCacheService();
-    final scheduleIds = (await cache.getScheduleNotificationHistoryMaps())
-        .map((item) => ReminderItem.fromJson(item).id)
-        .where((item) => item.trim().isNotEmpty)
-        .toList(growable: false);
-    final reminderIds = {
-      ...scheduleIds,
-      ...tips.map((item) => item.id),
-    }.toList(growable: false);
-    return cache.getUnreadReminderCount(reminderIds);
-  }
 }
 
 class _ActiveNavIcon extends StatelessWidget {

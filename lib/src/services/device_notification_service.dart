@@ -78,22 +78,25 @@ class DeviceNotificationService {
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >();
-    final androidEnabled = await android?.areNotificationsEnabled();
-    if (androidEnabled == true) {
-      return DeviceNotificationPermissionStatus.granted;
-    }
-
     if (android != null) {
-      final requested = await android.requestNotificationsPermission();
-      if (requested == true) {
+      final androidEnabled = await android.areNotificationsEnabled();
+      if (androidEnabled != true) {
+        final requestedNotifications =
+            await android.requestNotificationsPermission();
+        if (requestedNotifications != true) {
+          return DeviceNotificationPermissionStatus.denied;
+        }
         final enabledAfterRequest = await android.areNotificationsEnabled();
-        return enabledAfterRequest == true
-            ? DeviceNotificationPermissionStatus.granted
-            : DeviceNotificationPermissionStatus.denied;
+        if (enabledAfterRequest != true) {
+          return DeviceNotificationPermissionStatus.denied;
+        }
       }
-      if (requested == false) {
+
+      final exactAlarmRequested = await android.requestExactAlarmsPermission();
+      if (exactAlarmRequested == false) {
         return DeviceNotificationPermissionStatus.denied;
       }
+      return DeviceNotificationPermissionStatus.granted;
     }
 
     final ios = _plugin
@@ -115,6 +118,51 @@ class DeviceNotificationService {
   }
 
   String? get lastInitializationError => _lastInitializationError;
+
+  Future<List<ReminderItem>> loadMergedInAppNotifications({
+    required AppUser? user,
+    required List<ReminderItem> tipReminders,
+  }) async {
+    await refreshInAppNotificationHistory(user);
+    final scheduleItems = (await _cacheService.getScheduleNotificationHistoryMaps())
+        .map(ReminderItem.fromJson)
+        .toList(growable: false);
+    final merged = <ReminderItem>[
+      ...scheduleItems,
+      ...tipReminders,
+    ];
+    final deduped = <String, ReminderItem>{};
+    for (final item in merged) {
+      if (item.id.trim().isEmpty) {
+        continue;
+      }
+      deduped[item.id] = item;
+    }
+    final items = deduped.values.toList(growable: false);
+    items.sort((a, b) {
+      final right =
+          DateTime.tryParse(b.createdAtIso) ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      final left =
+          DateTime.tryParse(a.createdAtIso) ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      return right.compareTo(left);
+    });
+    return items;
+  }
+
+  Future<int> loadUnreadInAppNotificationCount({
+    required AppUser? user,
+    required List<ReminderItem> tipReminders,
+  }) async {
+    final items = await loadMergedInAppNotifications(
+      user: user,
+      tipReminders: tipReminders,
+    );
+    return _cacheService.getUnreadReminderCount(
+      items.map((item) => item.id).toList(growable: false),
+    );
+  }
 
   Future<void> refreshInAppNotificationHistory(AppUser? user) async {
     try {
@@ -207,7 +255,7 @@ class DeviceNotificationService {
           ),
           iOS: const DarwinNotificationDetails(),
         ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       );
       return;
     }
@@ -237,7 +285,7 @@ class DeviceNotificationService {
           ),
           iOS: const DarwinNotificationDetails(),
         ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time,
       );
     }

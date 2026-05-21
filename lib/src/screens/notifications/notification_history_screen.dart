@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../../data/app_content.dart';
 import '../../services/device_notification_service.dart';
-import '../../services/local_cache_service.dart';
 import '../../state/app_content_controller.dart';
 import '../../state/app_session.dart';
 import '../../widgets/app_shell.dart';
@@ -146,34 +145,9 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
   ) async {
     final content = AppContentScope.of(context);
     final session = AppSessionScope.of(context);
-    await DeviceNotificationService.instance.refreshInAppNotificationHistory(
-      session.currentUser,
+    return DeviceNotificationService.instance.loadMergedInAppNotifications(
+      user: session.currentUser,
+      tipReminders: content.primaryReminders,
     );
-    final scheduleItems =
-        (await LocalCacheService().getScheduleNotificationHistoryMaps())
-            .map(ReminderItem.fromJson)
-            .toList(growable: false);
-    final merged = <ReminderItem>[
-      ...scheduleItems,
-      ...content.primaryReminders,
-    ];
-    final deduped = <String, ReminderItem>{};
-    for (final item in merged) {
-      if (item.id.trim().isEmpty) {
-        continue;
-      }
-      deduped[item.id] = item;
-    }
-    final items = deduped.values.toList(growable: false);
-    items.sort((a, b) {
-      final right =
-          DateTime.tryParse(b.createdAtIso) ??
-          DateTime.fromMillisecondsSinceEpoch(0);
-      final left =
-          DateTime.tryParse(a.createdAtIso) ??
-          DateTime.fromMillisecondsSinceEpoch(0);
-      return right.compareTo(left);
-    });
-    return items;
   }
 }

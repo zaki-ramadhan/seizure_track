@@ -20,6 +20,7 @@ class LocalCacheService {
   static const _scheduleNotificationHistoryKey =
       'schedule_notification_history';
   static const _scheduleNotificationCursorKey = 'schedule_notification_cursor';
+  static const _readIncidentRecordIdsKey = 'read_incident_record_ids';
   static const _skipSplashKey = 'skip_splash_screen';
 
   Future<AppUser?> getStoredUser() async {
@@ -131,6 +132,7 @@ class LocalCacheService {
     await prefs.remove(_scheduleNotificationHistoryKey);
     await prefs.remove(_scheduleNotificationCursorKey);
     await prefs.remove(_readReminderIdsKey);
+    await prefs.remove(_readIncidentRecordIdsKey);
   }
 
   Future<List<IncidentRecord>> getIncidentRecords() async {
@@ -186,6 +188,7 @@ class LocalCacheService {
         .where((item) => item.id != recordId)
         .toList(growable: false);
     await _writeIncidentRecords(updated);
+    await _removeReadIncidentRecordIds([recordId]);
   }
 
   Future<List<Map<String, dynamic>>> getEducationTopicMaps() async {
@@ -272,6 +275,27 @@ class LocalCacheService {
     return ids.where((item) => !readSet.contains(item)).length;
   }
 
+  Future<List<String>> getReadIncidentRecordIds() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(_readIncidentRecordIdsKey) ?? const [];
+  }
+
+  Future<void> markIncidentRecordIdsRead(List<String> ids) async {
+    final prefs = await SharedPreferences.getInstance();
+    final current = prefs.getStringList(_readIncidentRecordIdsKey) ?? const [];
+    final merged = {...current, ...ids.where((item) => item.trim().isNotEmpty)};
+    await prefs.setStringList(
+      _readIncidentRecordIdsKey,
+      merged.toList(growable: false),
+    );
+  }
+
+  Future<int> getUnreadIncidentRecordCount(List<String> ids) async {
+    final readIds = await getReadIncidentRecordIds();
+    final readSet = readIds.toSet();
+    return ids.where((item) => !readSet.contains(item)).length;
+  }
+
   Future<bool> shouldSkipSplashScreen() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_skipSplashKey) ?? false;
@@ -300,6 +324,28 @@ class LocalCacheService {
         .map((item) => item.toJson())
         .toList(growable: false);
     await prefs.setString(_incidentsKey, jsonEncode(encoded));
+    final validIds = normalized
+        .map((item) => item.id)
+        .where((item) => item.trim().isNotEmpty)
+        .toSet();
+    final readIds = await getReadIncidentRecordIds();
+    final normalizedReadIds = readIds
+        .where((item) => validIds.contains(item))
+        .toList(growable: false);
+    await prefs.setStringList(_readIncidentRecordIdsKey, normalizedReadIds);
+  }
+
+  Future<void> _removeReadIncidentRecordIds(List<String> ids) async {
+    if (ids.isEmpty) {
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final current = prefs.getStringList(_readIncidentRecordIdsKey) ?? const [];
+    final blocked = ids.where((item) => item.trim().isNotEmpty).toSet();
+    final next = current
+        .where((item) => !blocked.contains(item))
+        .toList(growable: false);
+    await prefs.setStringList(_readIncidentRecordIdsKey, next);
   }
 
   List<IncidentRecord> _normalizeIncidentRecords(List<IncidentRecord> records) {
