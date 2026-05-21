@@ -258,13 +258,14 @@ class _IncidentScreenState extends State<IncidentScreen> {
         'Catatan tersimpan. Aktifkan notifikasi untuk aplikasi ini di pengaturan perangkat agar pengingat jadwal bisa muncul.',
       DeviceNotificationPermissionStatus.unavailable =>
         'Catatan tersimpan. Jika pengingat jadwal belum aktif, tutup lalu buka ulang aplikasi, lalu aktifkan notifikasi dan pengingat jadwal di pengaturan perangkat.',
-      _ => _isEditing
-        ? _draftSchedules.isEmpty
-              ? 'Catatan kejadian berhasil diperbarui.'
-              : 'Catatan kejadian dan jadwal terkait berhasil diperbarui.'
-        : _draftSchedules.isEmpty
-        ? 'Catatan kejadian berhasil disimpan.'
-        : 'Catatan kejadian dan jadwal terkait berhasil disimpan.',
+      _ =>
+        _isEditing
+            ? _draftSchedules.isEmpty
+                  ? 'Catatan kejadian berhasil diperbarui.'
+                  : 'Catatan kejadian dan jadwal terkait berhasil diperbarui.'
+            : _draftSchedules.isEmpty
+            ? 'Catatan kejadian berhasil disimpan.'
+            : 'Catatan kejadian dan jadwal terkait berhasil disimpan.',
     };
 
     if (_isEditing) {
@@ -558,7 +559,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Tambahkan jadwal kontrol atau obat untuk ${session.activeChild!.name}. Jadwal akan tersimpan saat catatan ini disimpan.',
+                      'Tambahkan jadwal kontrol atau obat untuk ${session.activeChild!.name}. Untuk jadwal obat, Anda cukup isi jam harian sekali lalu tentukan periode pengingatnya.',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
                         height: 1.45,
@@ -832,7 +833,9 @@ class _IncidentHistoryActionButtonState
     if (childId == null || childId.isEmpty) {
       return 0;
     }
-    final records = await LocalCacheService().getIncidentRecordsByChildId(childId);
+    final records = await LocalCacheService().getIncidentRecordsByChildId(
+      childId,
+    );
     return LocalCacheService().getUnreadIncidentRecordCount(
       records.map((item) => item.id).toList(growable: false),
     );
@@ -915,8 +918,14 @@ class _SchedulePreviewTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheduledAt = schedule.scheduledAt;
+    final repeatPeriodLabel = _buildMedicinePeriodLabel(schedule);
     final detailLabel = schedule.isMedicine
-        ? '${schedule.timesPerDay} kali/hari • ${schedule.reminderTimes.join(', ')}'
+        ? [
+            '${schedule.timesPerDay} kali/hari',
+            if (schedule.reminderTimes.isNotEmpty)
+              schedule.reminderTimes.join(', '),
+            ...?repeatPeriodLabel == null ? null : [repeatPeriodLabel],
+          ].join(' • ')
         : scheduledAt == null
         ? 'Jadwal kontrol belum lengkap'
         : '${DateFormat('d MMM yyyy', 'id_ID').format(scheduledAt)} • ${scheduledAt.hour.toString().padLeft(2, '0')}:${scheduledAt.minute.toString().padLeft(2, '0')}';
@@ -985,6 +994,16 @@ class _SchedulePreviewTile extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  String? _buildMedicinePeriodLabel(CareSchedule schedule) {
+    final startDate = schedule.repeatStartDate;
+    final endDate = schedule.repeatEndDate;
+    if (startDate == null || endDate == null) {
+      return null;
+    }
+    final formatter = DateFormat('d MMM yyyy', 'id_ID');
+    return '${formatter.format(startDate)} - ${formatter.format(endDate)}';
   }
 }
 

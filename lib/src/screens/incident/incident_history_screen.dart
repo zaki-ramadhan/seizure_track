@@ -45,7 +45,9 @@ class _IncidentHistoryScreenState extends State<IncidentHistoryScreen> {
     if (activeChildId == null || activeChildId.isEmpty) {
       return const [];
     }
-    final records = await _cacheService.getIncidentRecordsByChildId(activeChildId);
+    final records = await _cacheService.getIncidentRecordsByChildId(
+      activeChildId,
+    );
     await _cacheService.markIncidentRecordIdsRead(
       records.map((item) => item.id).toList(growable: false),
     );
@@ -328,8 +330,18 @@ class _CareScheduleHistoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheduledAt = schedule.scheduledAt;
+    final repeatPeriodLabel = _buildMedicinePeriodLabel(schedule);
     final detailText = schedule.isMedicine
-        ? '${schedule.displayBrandName} • ${schedule.dosage}\n${schedule.timesPerDay} kali/hari • ${schedule.reminderTimes.join(', ')}'
+        ? [
+            if (schedule.displayBrandName.isNotEmpty) schedule.displayBrandName,
+            if (schedule.dosage.trim().isNotEmpty) schedule.dosage.trim(),
+            [
+              if (schedule.timesPerDay > 0) '${schedule.timesPerDay} kali/hari',
+              if (schedule.reminderTimes.isNotEmpty)
+                schedule.reminderTimes.join(', '),
+              ...?repeatPeriodLabel == null ? null : [repeatPeriodLabel],
+            ].join(' • '),
+          ].join('\n')
         : scheduledAt == null
         ? 'Jadwal kontrol belum lengkap'
         : '${DateFormat('d MMMM yyyy', 'id_ID').format(scheduledAt)} • ${scheduledAt.hour.toString().padLeft(2, '0')}:${scheduledAt.minute.toString().padLeft(2, '0')}';
@@ -343,6 +355,7 @@ class _CareScheduleHistoryCard extends StatelessWidget {
               if (schedule.timesPerDay > 0) '${schedule.timesPerDay} kali/hari',
               if (schedule.reminderTimes.isNotEmpty)
                 schedule.reminderTimes.join(', '),
+              ...?repeatPeriodLabel == null ? null : [repeatPeriodLabel],
             ]
           : <String>[
               if (scheduledAt != null)
@@ -528,6 +541,16 @@ class _CareScheduleHistoryCard extends StatelessWidget {
       ],
     );
     return SectionCard(child: content);
+  }
+
+  String? _buildMedicinePeriodLabel(CareSchedule schedule) {
+    final startDate = schedule.repeatStartDate;
+    final endDate = schedule.repeatEndDate;
+    if (startDate == null || endDate == null) {
+      return null;
+    }
+    final formatter = DateFormat('d MMM yyyy', 'id_ID');
+    return '${formatter.format(startDate)} - ${formatter.format(endDate)}';
   }
 }
 

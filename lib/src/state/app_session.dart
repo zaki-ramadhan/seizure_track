@@ -54,7 +54,8 @@ class AppSessionController extends ChangeNotifier {
   String get address => _currentUser?.address ?? 'Bandung, Jawa Barat';
   List<ChildProfile> get childProfiles =>
       _currentUser?.childProfiles ?? const [];
-  List<CareSchedule> get careSchedules => _currentUser?.careSchedules ?? const [];
+  List<CareSchedule> get careSchedules =>
+      _currentUser?.careSchedules ?? const [];
   ChildProfile? get activeChild => _currentUser?.activeChild;
   String? get activeChildId => activeChild?.id;
   String get childName => activeChild?.name ?? 'Belum ada anak aktif';
@@ -66,7 +67,9 @@ class AppSessionController extends ChangeNotifier {
     if (childId == null || childId.isEmpty) {
       return const [];
     }
-    final items = careSchedules.where((item) => item.childId == childId).toList();
+    final items = careSchedules
+        .where((item) => item.childId == childId)
+        .toList();
     items.sort(_compareSchedules);
     return items;
   }
@@ -373,7 +376,9 @@ class AppSessionController extends ChangeNotifier {
       return 'Data anak untuk jadwal ini tidak ditemukan.';
     }
     final nextSchedules = current.careSchedules.toList(growable: true);
-    final existingIndex = nextSchedules.indexWhere((item) => item.id == schedule.id);
+    final existingIndex = nextSchedules.indexWhere(
+      (item) => item.id == schedule.id,
+    );
     if (existingIndex >= 0) {
       nextSchedules[existingIndex] = schedule;
     } else {
@@ -543,6 +548,36 @@ class AppSessionController extends ChangeNotifier {
       return;
     }
     await _userService.addDevicePushToken(uid: current.uid, token: token);
+    _updateCurrentUserPushTokenState(token: token);
+    notifyListeners();
+  }
+
+  Future<String?> refreshCurrentDevicePushTokenRegistration() async {
+    final current = _currentUser;
+    if (current == null) {
+      return 'Sesi pengguna tidak ditemukan.';
+    }
+    if (current.isAdmin) {
+      return 'Diagnostik token hanya tersedia untuk akun pengguna.';
+    }
+    final token = await _notificationService.getDevicePushToken();
+    if (token == null || token.trim().isEmpty) {
+      return 'Token perangkat belum tersedia. Coba buka ulang aplikasi lalu ulangi.';
+    }
+    try {
+      await _userService.addDevicePushToken(uid: current.uid, token: token);
+      _updateCurrentUserPushTokenState(token: token);
+      final refreshed = await _userService.getUserById(current.uid);
+      if (refreshed != null) {
+        _currentUser = refreshed;
+      }
+      notifyListeners();
+      return null;
+    } on FirebaseException catch (error) {
+      return _mapBackendError(error);
+    } catch (_) {
+      return 'Sinkron token perangkat gagal. Silakan coba lagi.';
+    }
   }
 
   Future<void> _syncCurrentDevicePushToken() async {
@@ -555,6 +590,7 @@ class AppSessionController extends ChangeNotifier {
       return;
     }
     await _userService.addDevicePushToken(uid: current.uid, token: token);
+    _updateCurrentUserPushTokenState(token: token);
   }
 
   Future<void> _removeCurrentDevicePushToken() async {
@@ -567,6 +603,7 @@ class AppSessionController extends ChangeNotifier {
       return;
     }
     await _userService.removeDevicePushToken(uid: current.uid, token: token);
+    _removeCurrentUserPushTokenState(token: token);
   }
 
   Future<void> _primeDisplayNotificationPermission() async {
@@ -737,6 +774,38 @@ class AppSessionController extends ChangeNotifier {
   }
 
   String _buildChildId() => 'child-${DateTime.now().millisecondsSinceEpoch}';
+
+  void _updateCurrentUserPushTokenState({required String token}) {
+    final current = _currentUser;
+    final normalizedToken = token.trim();
+    if (current == null || normalizedToken.isEmpty) {
+      return;
+    }
+    final nextTokens = <String>{
+      ...current.devicePushTokens
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty),
+      normalizedToken,
+    }.toList(growable: false);
+    _currentUser = current.copyWith(
+      devicePushTokens: nextTokens,
+      devicePushTokenUpdatedAtIso: DateTime.now().toIso8601String(),
+    );
+  }
+
+  void _removeCurrentUserPushTokenState({required String token}) {
+    final current = _currentUser;
+    final normalizedToken = token.trim();
+    if (current == null || normalizedToken.isEmpty) {
+      return;
+    }
+    _currentUser = current.copyWith(
+      devicePushTokens: current.devicePushTokens
+          .where((item) => item.trim() != normalizedToken)
+          .toList(growable: false),
+      devicePushTokenUpdatedAtIso: DateTime.now().toIso8601String(),
+    );
+  }
 
   int _compareSchedules(CareSchedule left, CareSchedule right) {
     if (left.isCheckup && right.isCheckup) {

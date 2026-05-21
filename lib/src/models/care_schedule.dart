@@ -19,6 +19,8 @@ class CareSchedule {
     this.timesPerDay = 0,
     this.reminderTimes = const [],
     this.scheduledAtIso = '',
+    this.repeatStartDateIso = '',
+    this.repeatEndDateIso = '',
     this.notes = '',
   });
 
@@ -32,6 +34,8 @@ class CareSchedule {
   final int timesPerDay;
   final List<String> reminderTimes;
   final String scheduledAtIso;
+  final String repeatStartDateIso;
+  final String repeatEndDateIso;
   final String notes;
 
   bool get isMedicine => typeKey == CareScheduleTypeCatalog.medicine;
@@ -51,6 +55,20 @@ class CareSchedule {
     return DateTime.tryParse(scheduledAtIso);
   }
 
+  DateTime? get repeatStartDate {
+    if (repeatStartDateIso.trim().isEmpty) {
+      return null;
+    }
+    return DateTime.tryParse(repeatStartDateIso);
+  }
+
+  DateTime? get repeatEndDate {
+    if (repeatEndDateIso.trim().isEmpty) {
+      return null;
+    }
+    return DateTime.tryParse(repeatEndDateIso);
+  }
+
   CareSchedule copyWith({
     String? id,
     String? childId,
@@ -62,6 +80,8 @@ class CareSchedule {
     int? timesPerDay,
     List<String>? reminderTimes,
     String? scheduledAtIso,
+    String? repeatStartDateIso,
+    String? repeatEndDateIso,
     String? notes,
   }) {
     return CareSchedule(
@@ -75,6 +95,8 @@ class CareSchedule {
       timesPerDay: timesPerDay ?? this.timesPerDay,
       reminderTimes: reminderTimes ?? this.reminderTimes,
       scheduledAtIso: scheduledAtIso ?? this.scheduledAtIso,
+      repeatStartDateIso: repeatStartDateIso ?? this.repeatStartDateIso,
+      repeatEndDateIso: repeatEndDateIso ?? this.repeatEndDateIso,
       notes: notes ?? this.notes,
     );
   }
@@ -91,6 +113,8 @@ class CareSchedule {
       'timesPerDay': timesPerDay,
       'reminderTimes': reminderTimes,
       'scheduledAtIso': scheduledAtIso,
+      'repeatStartDateIso': repeatStartDateIso,
+      'repeatEndDateIso': repeatEndDateIso,
       'notes': notes,
     };
   }
@@ -110,6 +134,8 @@ class CareSchedule {
           .where((item) => item.trim().isNotEmpty)
           .toList(growable: false),
       scheduledAtIso: json['scheduledAtIso'] as String? ?? '',
+      repeatStartDateIso: json['repeatStartDateIso'] as String? ?? '',
+      repeatEndDateIso: json['repeatEndDateIso'] as String? ?? '',
       notes: json['notes'] as String? ?? '',
     );
   }

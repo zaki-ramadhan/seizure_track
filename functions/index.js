@@ -45,7 +45,7 @@ exports.dispatchDueCareReminders = onSchedule(
             continue;
           }
         } else if (typeKey === "medicine") {
-          if (!isDueMedicine(schedule, nowParts.timeKey)) {
+          if (!isDueMedicine(schedule, nowParts.minuteKey, nowParts.timeKey)) {
             continue;
           }
         } else {
@@ -88,6 +88,8 @@ async function dispatchScheduleToUser({userId, userData, schedule, minuteKey}) {
       minuteKey,
       title,
       body,
+      tokenCount: pushTokens.length,
+      tokenTargets: pushTokens.map(maskToken),
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
       status: pushTokens.length > 0 ? "pending" : "no_tokens",
     });
@@ -137,10 +139,19 @@ async function dispatchScheduleToUser({userId, userData, schedule, minuteKey}) {
   try {
     const response = await admin.messaging().sendEachForMulticast(message);
     const invalidTokens = [];
-    response.responses.forEach((result, index) => {
+    const tokenResults = response.responses.map((result, index) => {
+      const errorCode = String(result.error?.code || "").trim();
+      const errorMessage = String(result.error?.message || "").trim();
       if (!result.success && isInvalidRegistrationToken(result.error)) {
         invalidTokens.push(pushTokens[index]);
       }
+      return {
+        token: maskToken(pushTokens[index]),
+        success: result.success,
+        messageId: result.success ? String(result.messageId || "") : "",
+        errorCode,
+        errorMessage: errorMessage ? errorMessage.slice(0, 240) : "",
+      };
     });
 
     if (invalidTokens.length > 0) {
@@ -153,13 +164,20 @@ async function dispatchScheduleToUser({userId, userData, schedule, minuteKey}) {
       deliveredCount: response.successCount,
       failedCount: response.failureCount,
       invalidTokenCount: invalidTokens.length,
+      invalidTokenTargets: invalidTokens.map(maskToken),
+      tokenResults,
       sentAt: admin.firestore.FieldValue.serverTimestamp(),
       status: response.successCount > 0 ? "sent" : "failed",
     }, {merge: true});
 
     return response.successCount > 0;
   } catch (error) {
-    await deliveryRef.delete().catch(() => {});
+    await deliveryRef.set({
+      failedCount: pushTokens.length,
+      sentAt: admin.firestore.FieldValue.serverTimestamp(),
+      status: "failed",
+      transportError: String(error).slice(0, 240),
+    }, {merge: true}).catch(() => {});
     logger.error("dispatchScheduleToUser failed", {
       userId,
       scheduleId: schedule.id,
@@ -198,11 +216,27 @@ function isDueCheckup(schedule, minuteKey) {
   return scheduledAtIso.slice(0, 16) === minuteKey;
 }
 
-function isDueMedicine(schedule, timeKey) {
+function isDueMedicine(schedule, minuteKey, timeKey) {
   const reminderTimes = Array.isArray(schedule.reminderTimes)
     ? schedule.reminderTimes
     : [];
-  return reminderTimes.some((item) => String(item).trim() === timeKey);
+  if (!reminderTimes.some((item) => String(item).trim() === timeKey)) {
+    return false;
+  }
+
+  const repeatStartDateIso = String(schedule.repeatStartDateIso || "").trim();
+  const repeatEndDateIso = String(schedule.repeatEndDateIso || "").trim();
+  if (!repeatStartDateIso || !repeatEndDateIso) {
+    return true;
+  }
+
+  const currentDateKey = minuteKey.slice(0, 10);
+  const startDateKey = repeatStartDateIso.slice(0, 10);
+  const endDateKey = repeatEndDateIso.slice(0, 10);
+  if (!currentDateKey || !startDateKey || !endDateKey) {
+    return true;
+  }
+  return currentDateKey >= startDateKey && currentDateKey <= endDateKey;
 }
 
 function buildDeliveryId(schedule, minuteKey) {
@@ -278,6 +312,17 @@ function capitalizeFirst(value) {
     return "";
   }
   return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+}
+
+function maskToken(value) {
+  const normalized = String(value || "").trim();
+  if (!normalized) {
+    return "";
+  }
+  if (normalized.length <= 14) {
+    return normalized;
+  }
+  return `${normalized.slice(0, 6)}...${normalized.slice(-6)}`;
 }
 
 function isInvalidRegistrationToken(error) {

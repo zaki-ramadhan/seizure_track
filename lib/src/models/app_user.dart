@@ -71,6 +71,8 @@ class AppUser {
     required this.address,
     this.childProfiles = const [],
     this.careSchedules = const [],
+    this.devicePushTokens = const [],
+    this.devicePushTokenUpdatedAtIso = '',
     this.activeChildId,
   });
 
@@ -82,6 +84,8 @@ class AppUser {
   final String address;
   final List<ChildProfile> childProfiles;
   final List<CareSchedule> careSchedules;
+  final List<String> devicePushTokens;
+  final String devicePushTokenUpdatedAtIso;
   final String? activeChildId;
 
   bool get isAdmin => role == AppUserRole.admin;
@@ -107,6 +111,8 @@ class AppUser {
     String? address,
     List<ChildProfile>? childProfiles,
     List<CareSchedule>? careSchedules,
+    List<String>? devicePushTokens,
+    String? devicePushTokenUpdatedAtIso,
     Object? activeChildId = _sentinel,
   }) {
     return AppUser(
@@ -118,6 +124,9 @@ class AppUser {
       address: address ?? this.address,
       childProfiles: childProfiles ?? this.childProfiles,
       careSchedules: careSchedules ?? this.careSchedules,
+      devicePushTokens: devicePushTokens ?? this.devicePushTokens,
+      devicePushTokenUpdatedAtIso:
+          devicePushTokenUpdatedAtIso ?? this.devicePushTokenUpdatedAtIso,
       activeChildId: identical(activeChildId, _sentinel)
           ? this.activeChildId
           : activeChildId as String?,
@@ -134,6 +143,8 @@ class AppUser {
       'address': address,
       'childProfiles': childProfiles.map((item) => item.toJson()).toList(),
       'careSchedules': careSchedules.map((item) => item.toJson()).toList(),
+      'devicePushTokens': devicePushTokens,
+      'devicePushTokenUpdatedAtIso': devicePushTokenUpdatedAtIso,
       'activeChildId': activeChildId,
     };
   }
@@ -151,9 +162,14 @@ class AppUser {
       phone: _asStringOrNull(json['phone']) ?? '',
       address: _asStringOrNull(json['address']) ?? '',
       childProfiles: childProfiles,
-      careSchedules: careSchedules.where((item) {
-        return childProfiles.any((child) => child.id == item.childId);
-      }).toList(growable: false),
+      careSchedules: careSchedules
+          .where((item) {
+            return childProfiles.any((child) => child.id == item.childId);
+          })
+          .toList(growable: false),
+      devicePushTokens: _parseStringList(json['devicePushTokens']),
+      devicePushTokenUpdatedAtIso:
+          _asStringOrNull(json['devicePushTokenUpdatedAtIso']) ?? '',
       activeChildId: childProfiles.any((item) => item.id == activeChildId)
           ? activeChildId
           : childProfiles.isEmpty
@@ -189,7 +205,9 @@ class AppUser {
               item.map((key, value) => MapEntry(key.toString(), value)),
             ),
           )
-          .where((item) => item.id.trim().isNotEmpty || item.name.trim().isNotEmpty)
+          .where(
+            (item) => item.id.trim().isNotEmpty || item.name.trim().isNotEmpty,
+          )
           .toList(growable: false);
       if (parsed.isNotEmpty) {
         return parsed;
@@ -219,5 +237,15 @@ class AppUser {
       return null;
     }
     return value.toString();
+  }
+
+  static List<String> _parseStringList(Object? value) {
+    if (value is! List) {
+      return const [];
+    }
+    return value
+        .map((item) => item.toString().trim())
+        .where((item) => item.isNotEmpty)
+        .toList(growable: false);
   }
 }

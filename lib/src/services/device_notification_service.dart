@@ -20,6 +20,39 @@ enum DeviceNotificationPermissionStatus {
   unavailable,
 }
 
+class DeviceNotificationDiagnostics {
+  const DeviceNotificationDiagnostics({
+    required this.pushToken,
+    required this.areNotificationsEnabled,
+    required this.isPluginReady,
+    required this.canUseExactAlarms,
+    required this.isTokenRegisteredInProfile,
+    required this.registeredTokenCount,
+    required this.lastTokenSyncAtIso,
+    required this.lastInitializationError,
+  });
+
+  final String? pushToken;
+  final bool areNotificationsEnabled;
+  final bool isPluginReady;
+  final bool canUseExactAlarms;
+  final bool isTokenRegisteredInProfile;
+  final int registeredTokenCount;
+  final String lastTokenSyncAtIso;
+  final String? lastInitializationError;
+
+  String get maskedPushToken {
+    final token = pushToken?.trim() ?? '';
+    if (token.isEmpty) {
+      return 'Belum tersedia';
+    }
+    if (token.length <= 14) {
+      return token;
+    }
+    return '${token.substring(0, 6)}...${token.substring(token.length - 6)}';
+  }
+}
+
 class DeviceNotificationService {
   DeviceNotificationService._();
 
@@ -108,8 +141,8 @@ class DeviceNotificationService {
     if (android != null) {
       final androidEnabled = await android.areNotificationsEnabled();
       if (androidEnabled != true) {
-        final requestedNotifications =
-            await android.requestNotificationsPermission();
+        final requestedNotifications = await android
+            .requestNotificationsPermission();
         if (requestedNotifications != true) {
           return DeviceNotificationPermissionStatus.denied;
         }
@@ -161,8 +194,8 @@ class DeviceNotificationService {
       if (androidEnabled == true) {
         return DeviceNotificationPermissionStatus.granted;
       }
-      final requestedNotifications =
-          await android.requestNotificationsPermission();
+      final requestedNotifications = await android
+          .requestNotificationsPermission();
       if (requestedNotifications != true) {
         return DeviceNotificationPermissionStatus.denied;
       }
@@ -219,6 +252,32 @@ class DeviceNotificationService {
     }
   }
 
+  Future<DeviceNotificationDiagnostics> loadDiagnostics({
+    required AppUser? user,
+  }) async {
+    await initialize();
+    final token = await getDevicePushToken();
+    final normalizedToken = token?.trim() ?? '';
+    final registeredTokens =
+        user?.devicePushTokens
+            .map((item) => item.trim())
+            .where((item) => item.isNotEmpty)
+            .toSet() ??
+        const <String>{};
+    return DeviceNotificationDiagnostics(
+      pushToken: normalizedToken.isEmpty ? null : normalizedToken,
+      areNotificationsEnabled: await _areDisplayNotificationsEnabled(),
+      isPluginReady: _isPluginReady,
+      canUseExactAlarms: _canUseExactAlarms,
+      isTokenRegisteredInProfile:
+          normalizedToken.isNotEmpty &&
+          registeredTokens.contains(normalizedToken),
+      registeredTokenCount: registeredTokens.length,
+      lastTokenSyncAtIso: user?.devicePushTokenUpdatedAtIso ?? '',
+      lastInitializationError: _lastInitializationError,
+    );
+  }
+
   Future<void> bindPushTokenRefreshHandler(
     Future<void> Function(String token) onTokenRefresh,
   ) async {
@@ -249,13 +308,13 @@ class DeviceNotificationService {
       return;
     }
     await _plugin.show(
-      id: _stableId('remote-${message.messageId ?? DateTime.now().toIso8601String()}'),
+      id: _stableId(
+        'remote-${message.messageId ?? DateTime.now().toIso8601String()}',
+      ),
       title: title,
       body: body,
       notificationDetails: _buildRemoteNotificationDetails(body),
-      payload: _notificationPayload(
-        routeName: _routeFromData(message.data),
-      ),
+      payload: _notificationPayload(routeName: _routeFromData(message.data)),
     );
   }
 
@@ -264,14 +323,13 @@ class DeviceNotificationService {
     required List<ReminderItem> tipReminders,
   }) async {
     await refreshInAppNotificationHistory(user);
-    final dismissedIds = (await _cacheService.getDismissedReminderIds()).toSet();
-    final scheduleItems = (await _cacheService.getScheduleNotificationHistoryMaps())
-        .map(ReminderItem.fromJson)
-        .toList(growable: false);
-    final merged = <ReminderItem>[
-      ...scheduleItems,
-      ...tipReminders,
-    ];
+    final dismissedIds = (await _cacheService.getDismissedReminderIds())
+        .toSet();
+    final scheduleItems =
+        (await _cacheService.getScheduleNotificationHistoryMaps())
+            .map(ReminderItem.fromJson)
+            .toList(growable: false);
+    final merged = <ReminderItem>[...scheduleItems, ...tipReminders];
     final deduped = <String, ReminderItem>{};
     for (final item in merged) {
       if (item.id.trim().isEmpty || dismissedIds.contains(item.id)) {
@@ -394,6 +452,20 @@ class DeviceNotificationService {
     );
   }
 
+  Future<bool> _areDisplayNotificationsEnabled() async {
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android != null) {
+      return await android.areNotificationsEnabled() == true;
+    }
+
+    final settings = await _messaging.getNotificationSettings();
+    return settings.authorizationStatus == AuthorizationStatus.authorized ||
+        settings.authorizationStatus == AuthorizationStatus.provisional;
+  }
+
   Future<void> _handleForegroundRemoteMessage(RemoteMessage message) async {
     final title = _remoteTitleFor(message);
     final body = _remoteBodyFor(message);
@@ -413,6 +485,28 @@ class DeviceNotificationService {
       ),
       payload: _notificationPayload(routeName: _routeFromData(message.data)),
     );
+  }
+
+  Future<DeviceNotificationPermissionStatus> sendTestLocalNotification() async {
+    final permissionStatus = await requestPermissionsIfNeeded();
+    if (permissionStatus == DeviceNotificationPermissionStatus.denied ||
+        permissionStatus == DeviceNotificationPermissionStatus.unavailable) {
+      return permissionStatus;
+    }
+    final now = DateTime.now();
+    final body =
+        'Notifikasi uji ini dikirim dari perangkat pada ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}.';
+    await _plugin.show(
+      id: _stableId('local-test-${now.toIso8601String()}'),
+      title: 'Uji pengingat perangkat',
+      body: body,
+      notificationDetails: _notificationDetailsForType(
+        typeKey: CareScheduleTypeCatalog.medicine,
+        body: body,
+      ),
+      payload: _notificationPayload(),
+    );
+    return permissionStatus;
   }
 
   void _handleRemoteMessageOpened(RemoteMessage message) {
@@ -564,6 +658,14 @@ class DeviceNotificationService {
       return;
     }
 
+    if (schedule.repeatStartDate != null && schedule.repeatEndDate != null) {
+      await _scheduleFiniteMedicineEntries(
+        schedule: schedule,
+        childName: childName,
+      );
+      return;
+    }
+
     for (var index = 0; index < schedule.reminderTimes.length; index++) {
       final time = _parseTime(schedule.reminderTimes[index]);
       if (time == null) {
@@ -583,6 +685,39 @@ class DeviceNotificationService {
         payload: _notificationPayload(),
         androidScheduleMode: _androidScheduleMode,
         matchDateTimeComponents: DateTimeComponents.time,
+      );
+    }
+  }
+
+  Future<void> _scheduleFiniteMedicineEntries({
+    required CareSchedule schedule,
+    required String? childName,
+  }) async {
+    final now = DateTime.now();
+    final occurrences = _medicineOccurrencesBetween(
+      schedule,
+      now.subtract(const Duration(seconds: 1)),
+      _endOfDay(schedule.repeatEndDate!),
+    );
+    for (var index = 0; index < occurrences.length; index++) {
+      final occurrence = occurrences[index];
+      if (!occurrence.isAfter(now)) {
+        continue;
+      }
+      final body = _buildMedicineBody(schedule, childName);
+      await _plugin.zonedSchedule(
+        id: _stableId(
+          '${schedule.id}-medicine-${occurrence.toIso8601String()}-$index',
+        ),
+        title: _buildMedicineTitle(schedule, childName),
+        body: body,
+        scheduledDate: tz.TZDateTime.from(occurrence, tz.local),
+        notificationDetails: _notificationDetailsForType(
+          typeKey: CareScheduleTypeCatalog.medicine,
+          body: body,
+        ),
+        payload: _notificationPayload(),
+        androidScheduleMode: _androidScheduleMode,
       );
     }
   }
@@ -808,8 +943,25 @@ class DeviceNotificationService {
     DateTime end,
   ) {
     final occurrences = <DateTime>[];
-    final startDate = DateTime(start.year, start.month, start.day);
-    final endDate = DateTime(end.year, end.month, end.day);
+    final repeatStartDate = schedule.repeatStartDate;
+    final repeatEndDate = schedule.repeatEndDate;
+    var startDate = _normalizeDate(start);
+    var endDate = _normalizeDate(end);
+    if (repeatStartDate != null) {
+      final normalizedRepeatStart = _normalizeDate(repeatStartDate);
+      if (startDate.isBefore(normalizedRepeatStart)) {
+        startDate = normalizedRepeatStart;
+      }
+    }
+    if (repeatEndDate != null) {
+      final normalizedRepeatEnd = _normalizeDate(repeatEndDate);
+      if (endDate.isAfter(normalizedRepeatEnd)) {
+        endDate = normalizedRepeatEnd;
+      }
+    }
+    if (endDate.isBefore(startDate)) {
+      return occurrences;
+    }
     for (
       var day = startDate;
       !day.isAfter(endDate);
@@ -834,6 +986,14 @@ class DeviceNotificationService {
       }
     }
     return occurrences;
+  }
+
+  DateTime _normalizeDate(DateTime value) {
+    return DateTime(value.year, value.month, value.day);
+  }
+
+  DateTime _endOfDay(DateTime value) {
+    return DateTime(value.year, value.month, value.day, 23, 59, 59, 999);
   }
 
   String _historyId(String scheduleId, DateTime occurrence) {
