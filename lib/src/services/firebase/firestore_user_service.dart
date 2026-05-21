@@ -147,6 +147,48 @@ class FirestoreUserService {
     }
   }
 
+  Future<void> addDevicePushToken({
+    required String uid,
+    required String token,
+  }) async {
+    final normalizedToken = token.trim();
+    if (normalizedToken.isEmpty) {
+      return;
+    }
+    try {
+      await _users.doc(uid).set({
+        'devicePushTokens': FieldValue.arrayUnion([normalizedToken]),
+        'devicePushTokenUpdatedAtIso': DateTime.now().toIso8601String(),
+      }, SetOptions(merge: true));
+    } on FirebaseException catch (error, stackTrace) {
+      debugPrint(
+        'FirestoreUserService.addDevicePushToken failed for $uid: ${error.code} ${error.message}',
+      );
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  Future<void> removeDevicePushToken({
+    required String uid,
+    required String token,
+  }) async {
+    final normalizedToken = token.trim();
+    if (normalizedToken.isEmpty) {
+      return;
+    }
+    try {
+      await _users.doc(uid).set({
+        'devicePushTokens': FieldValue.arrayRemove([normalizedToken]),
+        'devicePushTokenUpdatedAtIso': DateTime.now().toIso8601String(),
+      }, SetOptions(merge: true));
+    } on FirebaseException catch (error, stackTrace) {
+      debugPrint(
+        'FirestoreUserService.removeDevicePushToken failed for $uid: ${error.code} ${error.message}',
+      );
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
   Future<AppUser?> _getUserByIdViaRest(String uid) async {
     final token = await _currentToken();
     if (token == null) {

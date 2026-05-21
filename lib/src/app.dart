@@ -21,6 +21,7 @@ import 'screens/incident/incident_history_screen.dart';
 import 'screens/incident/incident_screen.dart';
 import 'screens/notifications/notification_history_screen.dart';
 import 'screens/notifications/notifications_screen.dart';
+import 'services/device_notification_service.dart';
 import 'state/app_content_controller.dart';
 import 'state/app_session.dart';
 import 'theme/app_theme.dart';
@@ -34,6 +35,7 @@ class SeizureTrackApp extends StatelessWidget {
 
   final AppSessionController sessionController;
   final AppContentController contentController;
+  static final navigatorKey = GlobalKey<NavigatorState>();
   static const _shellRoutes = <String>{
     DashboardScreen.routeName,
     EducationScreen.routeName,
@@ -49,6 +51,7 @@ class SeizureTrackApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    DeviceNotificationService.instance.attachNavigator(navigatorKey);
     final resolvedInitialRoute = sessionController.isAdmin
         ? AdminDashboardScreen.routeName
         : sessionController.isLoggedIn
@@ -91,6 +94,7 @@ class SeizureTrackApp extends StatelessWidget {
       child: AppContentScope(
         controller: contentController,
         child: MaterialApp(
+          navigatorKey: navigatorKey,
           debugShowCheckedModeBanner: false,
           title: 'Seizure track',
           theme: AppTheme.light(),

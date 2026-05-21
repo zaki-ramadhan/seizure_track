@@ -1,4 +1,8 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as tz;
@@ -24,18 +28,26 @@ class DeviceNotificationService {
 
   static const _medicineChannelId = 'medicine_schedule_channel';
   static const _checkupChannelId = 'checkup_schedule_channel';
+  static const _remoteChannelId = 'remote_messages_channel';
   static const _defaultNotificationIcon = 'notification_icon';
   static const _largeNotificationIcon = DrawableResourceAndroidBitmap(
     'notification_large_icon',
   );
+  static const _defaultTargetRoute = '/notifications';
+  static const _payloadRouteKey = 'route';
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
+  final FirebaseMessaging _messaging = FirebaseMessaging.instance;
   final LocalCacheService _cacheService = LocalCacheService();
   bool _isInitialized = false;
   bool _isPluginReady = false;
   bool _canUseExactAlarms = false;
+  bool _isRemoteMessagingConfigured = false;
   String? _lastInitializationError;
+  GlobalKey<NavigatorState>? _navigatorKey;
+  String? _pendingRouteName;
+  StreamSubscription<String>? _tokenRefreshSubscription;
 
   Future<void> initialize() async {
     if (_isInitialized && _isPluginReady) {
@@ -60,7 +72,15 @@ class DeviceNotificationService {
           android: androidSettings,
           iOS: darwinSettings,
         ),
+        onDidReceiveNotificationResponse: (response) {
+          _openRouteFromPayload(response.payload);
+        },
       );
+      await _ensureAndroidChannels();
+      final launchDetails = await _plugin.getNotificationAppLaunchDetails();
+      if (launchDetails?.didNotificationLaunchApp == true) {
+        _openRouteFromPayload(launchDetails?.notificationResponse?.payload);
+      }
       _isPluginReady = true;
       _isInitialized = true;
       _canUseExactAlarms = false;
@@ -125,7 +145,119 @@ class DeviceNotificationService {
     return DeviceNotificationPermissionStatus.granted;
   }
 
+  Future<DeviceNotificationPermissionStatus>
+  requestDisplayPermissionsIfNeeded() async {
+    await initialize();
+    if (!_isPluginReady) {
+      return DeviceNotificationPermissionStatus.unavailable;
+    }
+
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android != null) {
+      final androidEnabled = await android.areNotificationsEnabled();
+      if (androidEnabled == true) {
+        return DeviceNotificationPermissionStatus.granted;
+      }
+      final requestedNotifications =
+          await android.requestNotificationsPermission();
+      if (requestedNotifications != true) {
+        return DeviceNotificationPermissionStatus.denied;
+      }
+      final enabledAfterRequest = await android.areNotificationsEnabled();
+      return enabledAfterRequest == true
+          ? DeviceNotificationPermissionStatus.granted
+          : DeviceNotificationPermissionStatus.denied;
+    }
+
+    final settings = await _messaging.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+    return settings.authorizationStatus == AuthorizationStatus.authorized ||
+            settings.authorizationStatus == AuthorizationStatus.provisional
+        ? DeviceNotificationPermissionStatus.granted
+        : DeviceNotificationPermissionStatus.denied;
+  }
+
   String? get lastInitializationError => _lastInitializationError;
+
+  void attachNavigator(GlobalKey<NavigatorState> navigatorKey) {
+    _navigatorKey = navigatorKey;
+    _flushPendingRoute();
+  }
+
+  Future<void> initializeRemoteMessaging() async {
+    if (_isRemoteMessagingConfigured) {
+      return;
+    }
+    await initialize();
+    FirebaseMessaging.onMessage.listen(_handleForegroundRemoteMessage);
+    FirebaseMessaging.onMessageOpenedApp.listen(_handleRemoteMessageOpened);
+    final initialMessage = await _messaging.getInitialMessage();
+    if (initialMessage != null) {
+      _handleRemoteMessageOpened(initialMessage);
+    }
+    await _messaging.setForegroundNotificationPresentationOptions(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+    _isRemoteMessagingConfigured = true;
+  }
+
+  Future<String?> getDevicePushToken() async {
+    try {
+      return await _messaging.getToken();
+    } catch (error, stackTrace) {
+      debugPrint('DeviceNotificationService.getDevicePushToken failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return null;
+    }
+  }
+
+  Future<void> bindPushTokenRefreshHandler(
+    Future<void> Function(String token) onTokenRefresh,
+  ) async {
+    await _tokenRefreshSubscription?.cancel();
+    _tokenRefreshSubscription = _messaging.onTokenRefresh.listen((token) async {
+      if (token.trim().isEmpty) {
+        return;
+      }
+      try {
+        await onTokenRefresh(token);
+      } catch (error, stackTrace) {
+        debugPrint(
+          'DeviceNotificationService.bindPushTokenRefreshHandler failed: $error',
+        );
+        debugPrintStack(stackTrace: stackTrace);
+      }
+    });
+  }
+
+  Future<void> handleBackgroundRemoteMessage(RemoteMessage message) async {
+    await initialize();
+    if (!_isPluginReady || message.notification != null) {
+      return;
+    }
+    final title = _remoteTitleFor(message);
+    final body = _remoteBodyFor(message);
+    if (title.isEmpty && body.isEmpty) {
+      return;
+    }
+    await _plugin.show(
+      id: _stableId('remote-${message.messageId ?? DateTime.now().toIso8601String()}'),
+      title: title,
+      body: body,
+      notificationDetails: _buildRemoteNotificationDetails(body),
+      payload: _notificationPayload(
+        routeName: _routeFromData(message.data),
+      ),
+    );
+  }
 
   Future<List<ReminderItem>> loadMergedInAppNotifications({
     required AppUser? user,
@@ -228,6 +360,177 @@ class DeviceNotificationService {
     }
   }
 
+  Future<void> _ensureAndroidChannels() async {
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android == null) {
+      return;
+    }
+    await android.createNotificationChannel(
+      const AndroidNotificationChannel(
+        _remoteChannelId,
+        'Pesan aplikasi',
+        description: 'Notifikasi penting dari aplikasi',
+        importance: Importance.max,
+      ),
+    );
+    await android.createNotificationChannel(
+      const AndroidNotificationChannel(
+        _medicineChannelId,
+        'Jadwal obat anak',
+        description: 'Pengingat konsumsi obat anak',
+        importance: Importance.max,
+      ),
+    );
+    await android.createNotificationChannel(
+      const AndroidNotificationChannel(
+        _checkupChannelId,
+        'Jadwal kontrol dokter',
+        description: 'Pengingat jadwal kontrol dokter anak',
+        importance: Importance.max,
+      ),
+    );
+  }
+
+  Future<void> _handleForegroundRemoteMessage(RemoteMessage message) async {
+    final title = _remoteTitleFor(message);
+    final body = _remoteBodyFor(message);
+    if (title.isEmpty && body.isEmpty) {
+      return;
+    }
+    final typeKey = _typeKeyFromData(message.data);
+    await _plugin.show(
+      id: _stableId(
+        'foreground-remote-${message.messageId ?? DateTime.now().toIso8601String()}',
+      ),
+      title: title,
+      body: body,
+      notificationDetails: _notificationDetailsForType(
+        typeKey: typeKey,
+        body: body,
+      ),
+      payload: _notificationPayload(routeName: _routeFromData(message.data)),
+    );
+  }
+
+  void _handleRemoteMessageOpened(RemoteMessage message) {
+    _openRoute(_routeFromData(message.data));
+  }
+
+  NotificationDetails _notificationDetailsForType({
+    required String typeKey,
+    required String body,
+  }) {
+    final channelId = switch (typeKey) {
+      CareScheduleTypeCatalog.medicine => _medicineChannelId,
+      CareScheduleTypeCatalog.checkup => _checkupChannelId,
+      _ => _remoteChannelId,
+    };
+    final channelName = switch (typeKey) {
+      CareScheduleTypeCatalog.medicine => 'Jadwal obat anak',
+      CareScheduleTypeCatalog.checkup => 'Jadwal kontrol dokter',
+      _ => 'Pesan aplikasi',
+    };
+    final channelDescription = switch (typeKey) {
+      CareScheduleTypeCatalog.medicine => 'Pengingat konsumsi obat anak',
+      CareScheduleTypeCatalog.checkup => 'Pengingat jadwal kontrol dokter anak',
+      _ => 'Notifikasi penting dari aplikasi',
+    };
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        channelId,
+        channelName,
+        channelDescription: channelDescription,
+        icon: _defaultNotificationIcon,
+        importance: Importance.max,
+        priority: Priority.high,
+        largeIcon: _largeNotificationIcon,
+        styleInformation: BigTextStyleInformation(body),
+      ),
+      iOS: const DarwinNotificationDetails(),
+    );
+  }
+
+  NotificationDetails _buildRemoteNotificationDetails(String body) {
+    return _notificationDetailsForType(typeKey: 'remote', body: body);
+  }
+
+  String _remoteTitleFor(RemoteMessage message) {
+    final notification = message.notification;
+    if ((notification?.title ?? '').trim().isNotEmpty) {
+      return notification!.title!.trim();
+    }
+    final dataTitle = message.data['title']?.toString().trim() ?? '';
+    if (dataTitle.isNotEmpty) {
+      return dataTitle;
+    }
+    return 'Notifikasi aplikasi';
+  }
+
+  String _remoteBodyFor(RemoteMessage message) {
+    final notification = message.notification;
+    if ((notification?.body ?? '').trim().isNotEmpty) {
+      return notification!.body!.trim();
+    }
+    return message.data['body']?.toString().trim() ?? '';
+  }
+
+  String _typeKeyFromData(Map<String, dynamic> data) {
+    final raw = data['typeKey']?.toString().trim() ?? '';
+    if (CareScheduleTypeCatalog.values.contains(raw)) {
+      return raw;
+    }
+    return 'remote';
+  }
+
+  String _routeFromData(Map<String, dynamic> data) {
+    final route = data[_payloadRouteKey]?.toString().trim() ?? '';
+    return route.isEmpty ? _defaultTargetRoute : route;
+  }
+
+  String _notificationPayload({String routeName = _defaultTargetRoute}) {
+    return jsonEncode({_payloadRouteKey: routeName});
+  }
+
+  void _openRouteFromPayload(String? payload) {
+    if (payload == null || payload.trim().isEmpty) {
+      _openRoute(_defaultTargetRoute);
+      return;
+    }
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is Map<String, dynamic>) {
+        _openRoute(_routeFromData(decoded));
+        return;
+      }
+    } catch (_) {}
+    _openRoute(_defaultTargetRoute);
+  }
+
+  void _openRoute(String routeName) {
+    final navigatorState = _navigatorKey?.currentState;
+    if (navigatorState == null) {
+      _pendingRouteName = routeName;
+      return;
+    }
+    navigatorState.pushNamed(routeName);
+  }
+
+  void _flushPendingRoute() {
+    final routeName = _pendingRouteName;
+    if (routeName == null) {
+      return;
+    }
+    final navigatorState = _navigatorKey?.currentState;
+    if (navigatorState == null) {
+      return;
+    }
+    _pendingRouteName = null;
+    navigatorState.pushNamed(routeName);
+  }
+
   Future<void> _scheduleEntry(
     CareSchedule schedule,
     List<ChildProfile> childProfiles,
@@ -251,19 +554,11 @@ class DeviceNotificationService {
         title: title,
         body: body,
         scheduledDate: tz.TZDateTime.from(scheduledAt, tz.local),
-        notificationDetails: NotificationDetails(
-          android: AndroidNotificationDetails(
-            _checkupChannelId,
-            'Jadwal kontrol dokter',
-            channelDescription: 'Pengingat jadwal kontrol dokter anak',
-            icon: _defaultNotificationIcon,
-            importance: Importance.max,
-            priority: Priority.high,
-            largeIcon: _largeNotificationIcon,
-            styleInformation: BigTextStyleInformation(body),
-          ),
-          iOS: const DarwinNotificationDetails(),
+        notificationDetails: _notificationDetailsForType(
+          typeKey: CareScheduleTypeCatalog.checkup,
+          body: body,
         ),
+        payload: _notificationPayload(),
         androidScheduleMode: _androidScheduleMode,
       );
       return;
@@ -281,19 +576,11 @@ class DeviceNotificationService {
         title: title,
         body: body,
         scheduledDate: _nextInstanceOfTime(time.hour, time.minute),
-        notificationDetails: NotificationDetails(
-          android: AndroidNotificationDetails(
-            _medicineChannelId,
-            'Jadwal obat anak',
-            channelDescription: 'Pengingat konsumsi obat anak',
-            icon: _defaultNotificationIcon,
-            importance: Importance.max,
-            priority: Priority.high,
-            largeIcon: _largeNotificationIcon,
-            styleInformation: BigTextStyleInformation(body),
-          ),
-          iOS: const DarwinNotificationDetails(),
+        notificationDetails: _notificationDetailsForType(
+          typeKey: CareScheduleTypeCatalog.medicine,
+          body: body,
         ),
+        payload: _notificationPayload(),
         androidScheduleMode: _androidScheduleMode,
         matchDateTimeComponents: DateTimeComponents.time,
       );

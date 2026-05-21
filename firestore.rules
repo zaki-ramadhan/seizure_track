@@ -37,5 +37,9 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
+
+    match /notification_deliveries/{deliveryId} {
+      allow read, write: if false;
+    }
   }
 }

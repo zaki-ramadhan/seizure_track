@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -20,9 +21,21 @@ import 'src/utils/app_feedback.dart';
 
 export 'src/app.dart';
 
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  await DeviceNotificationService.instance.handleBackgroundRemoteMessage(
+    message,
+  );
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
   runApp(const _SeizureTrackStartupApp());
 }
 
@@ -78,11 +91,15 @@ class _SeizureTrackStartupAppState extends State<_SeizureTrackStartupApp> {
 
       final notificationService = DeviceNotificationService.instance;
       await notificationService.initialize();
+      await notificationService.initializeRemoteMessaging();
       final sessionController = AppSessionController(
         authService,
         userService,
         cacheService,
         notificationService: notificationService,
+      );
+      await notificationService.bindPushTokenRefreshHandler(
+        sessionController.handleDevicePushTokenRefresh,
       );
       final contentController = AppContentController(contentService);
       await Future.wait([sessionController.load(), contentController.load()]);

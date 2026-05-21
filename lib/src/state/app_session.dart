@@ -84,6 +84,8 @@ class AppSessionController extends ChangeNotifier {
         _sessionMode = _currentUser!.isAdmin
             ? SessionMode.admin
             : SessionMode.user;
+        await _syncCurrentDevicePushToken();
+        await _primeDisplayNotificationPermission();
       }
     } catch (error, stackTrace) {
       debugPrint('AppSessionController.load failed: $error');
@@ -131,6 +133,8 @@ class AppSessionController extends ChangeNotifier {
       );
       _currentUser = user;
       _sessionMode = SessionMode.user;
+      await _syncCurrentDevicePushToken();
+      await _primeDisplayNotificationPermission();
       await _notificationService.syncForUser(user);
       notifyListeners();
       return null;
@@ -162,6 +166,8 @@ class AppSessionController extends ChangeNotifier {
       final profile = await _loadProfileForAuthUser(readyUser);
       _currentUser = profile;
       _sessionMode = profile.isAdmin ? SessionMode.admin : SessionMode.user;
+      await _syncCurrentDevicePushToken();
+      await _primeDisplayNotificationPermission();
       await _notificationService.syncForUser(profile);
       notifyListeners();
       return null;
@@ -178,6 +184,7 @@ class AppSessionController extends ChangeNotifier {
 
   Future<String?> logout() async {
     try {
+      await _removeCurrentDevicePushToken();
       await _authService.signOut();
       await _cacheService.clearActiveSession();
       await _notificationService.cancelAllCareScheduleNotifications();
@@ -526,7 +533,48 @@ class AppSessionController extends ChangeNotifier {
     await _notificationService.syncForUser(user);
     _currentUser = user;
     _sessionMode = user.isAdmin ? SessionMode.admin : SessionMode.user;
+    await _syncCurrentDevicePushToken();
     notifyListeners();
+  }
+
+  Future<void> handleDevicePushTokenRefresh(String token) async {
+    final current = _currentUser;
+    if (current == null || current.isAdmin) {
+      return;
+    }
+    await _userService.addDevicePushToken(uid: current.uid, token: token);
+  }
+
+  Future<void> _syncCurrentDevicePushToken() async {
+    final current = _currentUser;
+    if (current == null || current.isAdmin) {
+      return;
+    }
+    final token = await _notificationService.getDevicePushToken();
+    if (token == null || token.trim().isEmpty) {
+      return;
+    }
+    await _userService.addDevicePushToken(uid: current.uid, token: token);
+  }
+
+  Future<void> _removeCurrentDevicePushToken() async {
+    final current = _currentUser;
+    if (current == null || current.isAdmin) {
+      return;
+    }
+    final token = await _notificationService.getDevicePushToken();
+    if (token == null || token.trim().isEmpty) {
+      return;
+    }
+    await _userService.removeDevicePushToken(uid: current.uid, token: token);
+  }
+
+  Future<void> _primeDisplayNotificationPermission() async {
+    final current = _currentUser;
+    if (current == null || current.isAdmin) {
+      return;
+    }
+    await _notificationService.requestDisplayPermissionsIfNeeded();
   }
 
   Future<AppUser> _loadProfileForAuthUser(User authUser) async {
