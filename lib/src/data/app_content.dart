@@ -86,6 +86,7 @@ class GuideStep {
     required this.title,
     required this.description,
     this.imageData,
+    this.mediaAssets = const [],
   });
 
   final String id;
@@ -93,21 +94,39 @@ class GuideStep {
   final String title;
   final String description;
   final String? imageData;
+  final List<GuideMediaAsset> mediaAssets;
 
-  bool get hasImage => imageBytes != null;
+  List<GuideMediaAsset> get displayMediaAssets {
+    if (mediaAssets.isNotEmpty) {
+      return mediaAssets;
+    }
+    final legacyImageData = imageData?.trim() ?? '';
+    if (legacyImageData.isEmpty) {
+      return const [];
+    }
+    return [
+      GuideMediaAsset(
+        id: '$id-legacy-image',
+        typeKey: GuideMediaAssetTypeCatalog.image,
+        imageData: legacyImageData,
+      ),
+    ];
+  }
+
+  List<GuideMediaAsset> get imageAssets => displayMediaAssets
+      .where((item) => item.isImage && item.hasImageSource)
+      .toList(growable: false);
+
+  List<GuideMediaAsset> get videoAssets => displayMediaAssets
+      .where((item) => item.isVideo && item.hasVideoSource)
+      .toList(growable: false);
+
+  bool get hasImage => imageAssets.isNotEmpty;
+  bool get hasVideo => videoAssets.isNotEmpty;
 
   Uint8List? get imageBytes {
-    final raw = imageData;
-    if (raw == null || raw.isEmpty) {
-      return null;
-    }
-
-    final base64Segment = raw.startsWith('data:') ? raw.split(',').last : raw;
-    try {
-      return base64Decode(base64Segment);
-    } on FormatException {
-      return null;
-    }
+    final coverImage = imageAssets.isEmpty ? null : imageAssets.first;
+    return coverImage?.imageBytes;
   }
 
   GuideStep copyWith({
@@ -116,6 +135,7 @@ class GuideStep {
     String? title,
     String? description,
     String? imageData,
+    List<GuideMediaAsset>? mediaAssets,
   }) {
     return GuideStep(
       id: id ?? this.id,
@@ -123,16 +143,23 @@ class GuideStep {
       title: title ?? this.title,
       description: description ?? this.description,
       imageData: imageData ?? this.imageData,
+      mediaAssets: mediaAssets ?? this.mediaAssets,
     );
   }
 
   Map<String, dynamic> toJson() {
+    final firstImageData = imageAssets.isEmpty
+        ? imageData
+        : imageAssets.first.imageData;
     return <String, dynamic>{
       'id': id,
       'number': number,
       'title': title,
       'description': description,
-      'imageData': (imageData == null || imageData!.isEmpty) ? null : imageData,
+      'imageData': (firstImageData == null || firstImageData.trim().isEmpty)
+          ? null
+          : firstImageData,
+      'mediaAssets': displayMediaAssets.map((item) => item.toJson()).toList(),
     };
   }
 
@@ -143,6 +170,144 @@ class GuideStep {
       title: json['title'] as String? ?? '',
       description: json['description'] as String? ?? '',
       imageData: json['imageData'] as String?,
+      mediaAssets: (json['mediaAssets'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map(
+            (item) => GuideMediaAsset.fromJson(
+              item.map((key, value) => MapEntry(key.toString(), value)),
+            ),
+          )
+          .toList(growable: false),
+    );
+  }
+}
+
+class GuideMediaAssetTypeCatalog {
+  const GuideMediaAssetTypeCatalog._();
+
+  static const image = 'image';
+  static const video = 'video';
+
+  static const values = <String>[image, video];
+}
+
+class GuideMediaAsset {
+  const GuideMediaAsset({
+    required this.id,
+    required this.typeKey,
+    this.imageData = '',
+    this.imageUrl = '',
+    this.imageStoragePath = '',
+    this.videoUrl = '',
+    this.videoStoragePath = '',
+    this.videoLabel = '',
+    this.previewImageData = '',
+  });
+
+  final String id;
+  final String typeKey;
+  final String imageData;
+  final String imageUrl;
+  final String imageStoragePath;
+  final String videoUrl;
+  final String videoStoragePath;
+  final String videoLabel;
+  final String previewImageData;
+
+  bool get isImage => typeKey == GuideMediaAssetTypeCatalog.image;
+  bool get isVideo => typeKey == GuideMediaAssetTypeCatalog.video;
+  bool get hasImageSource => imageBytes != null || imageUrl.trim().isNotEmpty;
+  bool get hasVideoSource => videoUrl.trim().isNotEmpty;
+  String get imageSource => imageUrl.trim();
+  String get videoSource => videoUrl.trim();
+  String get storagePath =>
+      isImage ? imageStoragePath.trim() : videoStoragePath.trim();
+
+  Uint8List? get imageBytes {
+    final raw = imageData.trim();
+    if (raw.isEmpty) {
+      return null;
+    }
+    final base64Segment = raw.startsWith('data:') ? raw.split(',').last : raw;
+    try {
+      return base64Decode(base64Segment);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Uint8List? get previewImageBytes {
+    final raw = previewImageData.trim();
+    if (raw.isEmpty) {
+      return imageBytes;
+    }
+    final base64Segment = raw.startsWith('data:') ? raw.split(',').last : raw;
+    try {
+      return base64Decode(base64Segment);
+    } on FormatException {
+      return imageBytes;
+    }
+  }
+
+  GuideMediaAsset copyWith({
+    String? id,
+    String? typeKey,
+    String? imageData,
+    String? imageUrl,
+    String? imageStoragePath,
+    String? videoUrl,
+    String? videoStoragePath,
+    String? videoLabel,
+    String? previewImageData,
+  }) {
+    return GuideMediaAsset(
+      id: id ?? this.id,
+      typeKey: typeKey ?? this.typeKey,
+      imageData: imageData ?? this.imageData,
+      imageUrl: imageUrl ?? this.imageUrl,
+      imageStoragePath: imageStoragePath ?? this.imageStoragePath,
+      videoUrl: videoUrl ?? this.videoUrl,
+      videoStoragePath: videoStoragePath ?? this.videoStoragePath,
+      videoLabel: videoLabel ?? this.videoLabel,
+      previewImageData: previewImageData ?? this.previewImageData,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'typeKey': typeKey,
+      'imageData': imageData.trim().isEmpty ? null : imageData,
+      'imageUrl': imageUrl.trim().isEmpty ? null : imageUrl.trim(),
+      'imageStoragePath': imageStoragePath.trim().isEmpty
+          ? null
+          : imageStoragePath.trim(),
+      'videoUrl': videoUrl.trim().isEmpty ? null : videoUrl.trim(),
+      'videoStoragePath': videoStoragePath.trim().isEmpty
+          ? null
+          : videoStoragePath.trim(),
+      'videoLabel': videoLabel.trim().isEmpty ? null : videoLabel.trim(),
+      'previewImageData': previewImageData.trim().isEmpty
+          ? null
+          : previewImageData.trim(),
+    };
+  }
+
+  factory GuideMediaAsset.fromJson(Map<String, dynamic> json) {
+    final typeKey =
+        json['typeKey'] as String? ?? GuideMediaAssetTypeCatalog.image;
+    return GuideMediaAsset(
+      id: json['id'] as String? ?? '',
+      typeKey: GuideMediaAssetTypeCatalog.values.contains(typeKey)
+          ? typeKey
+          : GuideMediaAssetTypeCatalog.image,
+      imageData: json['imageData'] as String? ?? '',
+      imageUrl: json['imageUrl'] as String? ?? '',
+      imageStoragePath: json['imageStoragePath'] as String? ?? '',
+      videoUrl: json['videoUrl'] as String? ?? '',
+      videoStoragePath: json['videoStoragePath'] as String? ?? '',
+      videoLabel: json['videoLabel'] as String? ?? '',
+      previewImageData: json['previewImageData'] as String? ?? '',
     );
   }
 }

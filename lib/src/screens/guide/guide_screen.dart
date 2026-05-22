@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 
 import '../../data/app_content.dart';
@@ -7,6 +5,8 @@ import '../../state/app_content_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/content_cards.dart';
+import '../../widgets/guide_media_widgets.dart';
+import '../../widgets/guide_video_player_sheet.dart';
 import '../education/education_screen.dart';
 
 Color _guideAccentForNumber(int number) {
@@ -19,15 +19,43 @@ Color _guideAccentForNumber(int number) {
   return palette[(number - 1) % palette.length];
 }
 
-class GuideScreen extends StatelessWidget {
+class GuideScreen extends StatefulWidget {
   const GuideScreen({super.key});
 
   static const routeName = '/guide';
 
   @override
+  State<GuideScreen> createState() => _GuideScreenState();
+}
+
+class _GuideScreenState extends State<GuideScreen> {
+  final Set<String> _expandedStepIds = <String>{};
+  bool _didSeedInitialExpandedStep = false;
+
+  void _syncExpandedSteps(List<GuideStep> steps) {
+    final validIds = steps.map((step) => step.id).toSet();
+    _expandedStepIds.removeWhere((id) => !validIds.contains(id));
+    if (!_didSeedInitialExpandedStep && steps.isNotEmpty) {
+      _expandedStepIds.add(steps.first.id);
+      _didSeedInitialExpandedStep = true;
+    }
+  }
+
+  void _toggleStep(String stepId) {
+    setState(() {
+      if (_expandedStepIds.contains(stepId)) {
+        _expandedStepIds.remove(stepId);
+        return;
+      }
+      _expandedStepIds.add(stepId);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final content = AppContentScope.of(context);
     final steps = content.primaryGuideSteps;
+    _syncExpandedSteps(steps);
 
     if (steps.isEmpty) {
       return AppShell(
@@ -57,7 +85,11 @@ class GuideScreen extends StatelessWidget {
           }
 
           final step = steps[index - 1];
-          return _GuideStepCard(step: step);
+          return _GuideStepCard(
+            step: step,
+            isExpanded: _expandedStepIds.contains(step.id),
+            onToggle: () => _toggleStep(step.id),
+          );
         },
       ),
     );
@@ -96,106 +128,307 @@ class _GuideHeader extends StatelessWidget {
 }
 
 class _GuideStepCard extends StatelessWidget {
-  const _GuideStepCard({required this.step});
+  const _GuideStepCard({
+    required this.step,
+    required this.isExpanded,
+    required this.onToggle,
+  });
 
   final GuideStep step;
+  final bool isExpanded;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
     final accent = _guideAccentForNumber(step.number);
-    final imageBytes = step.imageBytes;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-        boxShadow: const [
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: isExpanded ? accent.withValues(alpha: 0.28) : AppColors.border,
+        ),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x0D17324D),
-            blurRadius: 14,
-            offset: Offset(0, 8),
+            color: isExpanded
+                ? accent.withValues(alpha: 0.08)
+                : const Color(0x0D17324D),
+            blurRadius: isExpanded ? 18 : 14,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
-            alignment: Alignment.center,
-            child: Text(
-              '${step.number}',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
+      child: Material(
+        color: Colors.transparent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: onToggle,
+              borderRadius: BorderRadius.circular(22),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: accent,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        '${step.number}',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            step.title,
+                            maxLines: isExpanded ? 3 : 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.28,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    AnimatedRotation(
+                      turns: isExpanded ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 220),
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.10),
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: accent,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  step.title,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    height: 1.28,
-                  ),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (step.description.trim().isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    step.description,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
-                      height: 1.4,
-                    ),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ],
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(22),
+              ),
+              child: AnimatedCrossFade(
+                duration: const Duration(milliseconds: 220),
+                sizeCurve: Curves.easeOutCubic,
+                crossFadeState: isExpanded
+                    ? CrossFadeState.showSecond
+                    : CrossFadeState.showFirst,
+                firstChild: const SizedBox(width: double.infinity),
+                secondChild: _GuideStepDetails(step: step, accent: accent),
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          _GuideImageFrame(accent: accent, imageBytes: imageBytes),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GuideStepDetails extends StatelessWidget {
+  const _GuideStepDetails({required this.step, required this.accent});
+
+  final GuideStep step;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final mediaAssets = step.displayMediaAssets;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(width: double.infinity, height: 1, color: AppColors.border),
+          if (step.description.trim().isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text(
+              step.description,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.textSecondary,
+                height: 1.5,
+              ),
+            ),
+          ],
+          if (mediaAssets.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const spacing = 12.0;
+                final maxWidth = constraints.maxWidth;
+                final columnCount = mediaAssets.length == 1
+                    ? 1
+                    : maxWidth >= 560
+                    ? 2
+                    : 1;
+                final tileWidth =
+                    (maxWidth - ((columnCount - 1) * spacing)) / columnCount;
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: [
+                    for (final asset in mediaAssets)
+                      SizedBox(
+                        width: tileWidth,
+                        child: _GuideMediaTile(
+                          asset: asset,
+                          accent: accent,
+                          onTap: () => _openGuideMediaPreview(context, asset),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _GuideImageFrame extends StatelessWidget {
-  const _GuideImageFrame({required this.accent, required this.imageBytes});
+void _openGuideMediaPreview(BuildContext context, GuideMediaAsset asset) {
+  if (asset.isImage && asset.previewImageBytes != null) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => Dialog(
+        insetPadding: const EdgeInsets.all(20),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: InteractiveViewer(
+            minScale: 0.8,
+            maxScale: 3,
+            child: Image.memory(
+              asset.previewImageBytes!,
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    return;
+  }
 
+  if (asset.isImage && asset.imageSource.isNotEmpty) {
+    showDialog<void>(
+      context: context,
+      builder: (context) =>
+          GuideMediaNetworkImageDialog(imageUrl: asset.imageSource),
+    );
+    return;
+  }
+
+  if (asset.isVideo && asset.videoUrl.trim().isNotEmpty) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => GuideVideoPlayerSheet(
+        title: 'Video Panduan',
+        videoUrl: asset.videoUrl,
+        accent: AppColors.primary,
+      ),
+    );
+  }
+}
+
+class _GuideMediaTile extends StatelessWidget {
+  const _GuideMediaTile({
+    required this.asset,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final GuideMediaAsset asset;
   final Color accent;
-  final Uint8List? imageBytes;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 88,
-      height: 88,
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(16),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Ink(
+        decoration: BoxDecoration(
+          color: AppColors.surfaceMuted,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(18),
+              ),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: GuideMediaThumbnail(
+                  accent: accent,
+                  memoryBytes: asset.previewImageBytes,
+                  networkUrl: asset.isImage ? asset.imageSource : null,
+                  isVideo: asset.isVideo,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(18),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      asset.isImage ? 'Lihat foto' : 'Putar video',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    asset.isImage
+                        ? Icons.zoom_in_rounded
+                        : Icons.play_arrow_rounded,
+                    size: 18,
+                    color: accent,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: imageBytes == null
-          ? Icon(
-              Icons.image_outlined,
-              color: accent.withValues(alpha: 0.65),
-              size: 32,
-            )
-          : Image.memory(imageBytes!, fit: BoxFit.cover, gaplessPlayback: true),
     );
   }
 }
