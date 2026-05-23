@@ -9,48 +9,93 @@ import '../../config/cloudinary_upload_config.dart';
 
 enum CloudinaryUploadType { image, video }
 
-class CloudinaryUploadException implements Exception {
-  const CloudinaryUploadException(this.message);
-
-  final String message;
-}
-
 class CloudinaryUploadResult {
   const CloudinaryUploadResult({
-    required this.secureUrl,
     required this.publicId,
+    required this.secureUrl,
+    required this.format,
+    required this.bytes,
+    required this.width,
+    required this.height,
   });
 
-  final String secureUrl;
   final String publicId;
+  final String secureUrl;
+  final String format;
+  final int bytes;
+  final int width;
+  final int height;
+
+  factory CloudinaryUploadResult.fromJson(Map<String, dynamic> json) {
+    return CloudinaryUploadResult(
+      publicId: json['public_id'] as String? ?? '',
+      secureUrl: json['secure_url'] as String? ?? '',
+      format: json['format'] as String? ?? '',
+      bytes: json['bytes'] as int? ?? 0,
+      width: json['width'] as int? ?? 0,
+      height: json['height'] as int? ?? 0,
+    );
+  }
+}
+
+class CloudinaryUploadException implements Exception {
+  const CloudinaryUploadException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
 }
 
 class CloudinaryUploadService {
-  CloudinaryUploadService({
-    CloudinaryUploadConfig config = CloudinaryUploadConfig.current,
-    http.Client? client,
-  }) : _config = config,
-       _client = client ?? http.Client();
+  CloudinaryUploadService({CloudinaryUploadConfig? config})
+    : _config = config ?? CloudinaryUploadConfig.current;
 
   final CloudinaryUploadConfig _config;
-  final http.Client _client;
-  static const _timeout = Duration(seconds: 40);
 
   bool get isReady => _config.isReady;
 
   String get missingConfigMessage =>
-      'Unggah media belum siap di aplikasi ini. Hubungi pengelola untuk melengkapi konfigurasi media.';
+      'Konfigurasi media aplikasi belum lengkap. Hubungi admin atau developer.';
+
+  void _ensureReady() {
+    if (!isReady) {
+      throw CloudinaryUploadException(missingConfigMessage);
+    }
+  }
+
+  Uri _uploadUri(CloudinaryUploadType type) {
+    final resourceType = type == CloudinaryUploadType.image ? 'image' : 'video';
+    return Uri.parse(
+      'https://api.cloudinary.com/v1_1/${_config.cloudName}/$resourceType/upload',
+    );
+  }
+
+  String _uploadPreset(CloudinaryUploadType type) {
+    return type == CloudinaryUploadType.image
+        ? _config.imageUploadPreset
+        : _config.videoUploadPreset;
+  }
+
+  String _folder(CloudinaryUploadType type, {String? folderOverride}) {
+    if (folderOverride != null && folderOverride.trim().isNotEmpty) {
+      return folderOverride.trim();
+    }
+    return type == CloudinaryUploadType.image
+        ? _config.imageFolder
+        : _config.videoFolder;
+  }
 
   Future<CloudinaryUploadResult> uploadBytes({
     required Uint8List bytes,
     required String fileName,
     required CloudinaryUploadType type,
     String? publicId,
+    String? folder,
   }) async {
     _ensureReady();
     final request = http.MultipartRequest('POST', _uploadUri(type))
       ..fields['upload_preset'] = _uploadPreset(type)
-      ..fields['folder'] = _folder(type);
+      ..fields['folder'] = _folder(type, folderOverride: folder);
 
     final normalizedPublicId = publicId?.trim() ?? '';
     if (normalizedPublicId.isNotEmpty) {
@@ -69,11 +114,12 @@ class CloudinaryUploadService {
     required CloudinaryUploadType type,
     String? fileName,
     String? publicId,
+    String? folder,
   }) async {
     _ensureReady();
     final request = http.MultipartRequest('POST', _uploadUri(type))
       ..fields['upload_preset'] = _uploadPreset(type)
-      ..fields['folder'] = _folder(type);
+      ..fields['folder'] = _folder(type, folderOverride: folder);
 
     final normalizedPublicId = publicId?.trim() ?? '';
     if (normalizedPublicId.isNotEmpty) {
@@ -87,100 +133,68 @@ class CloudinaryUploadService {
     return _send(request);
   }
 
-  void _ensureReady() {
-    if (!_config.isReady) {
-      throw CloudinaryUploadException(missingConfigMessage);
-    }
-  }
-
-  Uri _uploadUri(CloudinaryUploadType type) {
-    final resourceSegment = type == CloudinaryUploadType.image
-        ? 'image'
-        : 'video';
-    return Uri.parse(
-      'https://api.cloudinary.com/v1_1/${_config.cloudName}/$resourceSegment/upload',
-    );
-  }
-
-  String _uploadPreset(CloudinaryUploadType type) {
-    return type == CloudinaryUploadType.image
-        ? _config.imageUploadPreset
-        : _config.videoUploadPreset;
-  }
-
-  String _folder(CloudinaryUploadType type) {
-    return type == CloudinaryUploadType.image
-        ? _config.imageFolder
-        : _config.videoFolder;
-  }
-
   Future<CloudinaryUploadResult> _send(http.MultipartRequest request) async {
     try {
-      final response = await _client.send(request).timeout(_timeout);
-      final body = await response.stream.bytesToString();
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw CloudinaryUploadException(_messageFromFailureBody(body));
+      final response = await request.send().timeout(const Duration(seconds: 45));
+      final responseData = await response.stream.bytesToString();
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final json = jsonDecode(responseData) as Map<String, dynamic>;
+        return CloudinaryUploadResult.fromJson(json);
       }
 
-      final decoded = jsonDecode(body);
-      if (decoded is! Map<String, dynamic>) {
-        throw const CloudinaryUploadException(
-          'Unggah media belum bisa diproses saat ini. Coba lagi.',
-        );
-      }
-
-      final secureUrl = (decoded['secure_url'] as String? ?? '').trim();
-      final publicId = (decoded['public_id'] as String? ?? '').trim();
-      if (secureUrl.isEmpty || publicId.isEmpty) {
-        throw const CloudinaryUploadException(
-          'Unggah media berhasil, tetapi hasilnya belum bisa dipakai. Coba lagi.',
-        );
-      }
-
-      return CloudinaryUploadResult(secureUrl: secureUrl, publicId: publicId);
-    } on CloudinaryUploadException {
-      rethrow;
+      final errorBody = jsonDecode(responseData) as Map<String, dynamic>;
+      final errorMessage =
+          (errorBody['error'] as Map?)?['message']?.toString() ??
+          'Gagal mengunggah media (${response.statusCode})';
+      throw CloudinaryUploadException(errorMessage);
     } on TimeoutException {
       throw const CloudinaryUploadException(
-        'Unggah media memakan waktu terlalu lama. Periksa koneksi lalu coba lagi.',
+        'Unggah media memakan waktu terlalu lama. Pastikan koneksi stabil.',
       );
     } on SocketException {
       throw const CloudinaryUploadException(
-        'Tidak dapat terhubung ke layanan media. Periksa koneksi lalu coba lagi.',
+        'Tidak ada koneksi internet untuk mengunggah media.',
       );
-    } on http.ClientException {
-      throw const CloudinaryUploadException(
-        'Unggah media belum bisa diproses saat ini. Coba lagi.',
-      );
-    } on FormatException {
-      throw const CloudinaryUploadException(
-        'Respons layanan media tidak valid. Coba lagi beberapa saat.',
-      );
-    } catch (_) {
-      throw const CloudinaryUploadException(
-        'Unggah media belum bisa diproses saat ini. Coba lagi.',
-      );
+    } catch (e) {
+      if (e is CloudinaryUploadException) {
+        rethrow;
+      }
+      throw CloudinaryUploadException(_parseGenericError(e));
     }
   }
 
-  String _messageFromFailureBody(String body) {
+  String _parseGenericError(Object error) {
     try {
-      final decoded = jsonDecode(body);
-      if (decoded is Map<String, dynamic>) {
-        final error = decoded['error'];
-        if (error is Map<String, dynamic>) {
-          final rawMessage = (error['message'] as String? ?? '').toLowerCase();
-          if (rawMessage.contains('preset')) {
-            return 'Konfigurasi unggah media belum siap. Hubungi pengelola aplikasi.';
-          }
-          if (rawMessage.contains('file size')) {
-            return 'Ukuran file melebihi batas unggah yang diizinkan.';
-          }
-          if (rawMessage.contains('resource type')) {
-            return 'Jenis file tidak sesuai dengan media yang dipilih.';
-          }
-          if (rawMessage.contains('format')) {
-            return 'Format file belum didukung untuk unggah media.';
+      final message = error.toString().toLowerCase();
+      if (message.contains('invalid image file')) {
+        return 'Format file foto tidak didukung atau file rusak.';
+      }
+      if (message.contains('file size too large')) {
+        return 'Ukuran file terlalu besar untuk diunggah.';
+      }
+
+      // Check for common HTTP exceptions
+      if (error is http.ClientException) {
+        final inner = error.message.toLowerCase();
+        if (inner.contains('not found')) {
+          return 'Layanan unggah media tidak ditemukan. Hubungi developer.';
+        }
+        if (inner.contains('unauthorized')) {
+          return 'Akses unggah media ditolak. Periksa konfigurasi aplikasi.';
+        }
+      }
+
+      // Handle raw Cloudinary response error structure if it leaked into the message
+      if (message.contains('"error"') && message.contains('"message"')) {
+        final start = message.indexOf('"message":') + 10;
+        final end = message.indexOf('"', start + 1);
+        if (start > 10 && end > start) {
+          final extracted = message.substring(start, end).trim();
+          if (extracted.isNotEmpty) {
+            if (extracted.contains('format is not supported')) {
+              return 'Format file belum didukung untuk unggah media.';
+            }
           }
         }
       }

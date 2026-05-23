@@ -17,153 +17,17 @@ import '../../theme/app_colors.dart';
 import '../../utils/app_dialogs.dart';
 import '../../utils/app_feedback.dart';
 import '../../utils/firebase_error_messages.dart';
+import '../../widgets/admin_media_widgets.dart';
 import '../../widgets/admin_shell.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_text_fields.dart';
 import '../../widgets/content_cards.dart';
 import '../../widgets/guide_media_widgets.dart';
-import '../../widgets/guide_video_player_sheet.dart';
 
 class _GuideMediaProcessingException implements Exception {
   const _GuideMediaProcessingException(this.message);
 
   final String message;
-}
-
-class _GuideMediaDraft {
-  const _GuideMediaDraft({
-    required this.id,
-    required this.typeKey,
-    this.imageData = '',
-    this.imageUrl = '',
-    this.imageStoragePath = '',
-    this.videoUrl = '',
-    this.videoStoragePath = '',
-    this.videoLabel = '',
-    this.previewImageData = '',
-    this.pendingImageBytes,
-    this.pendingFilePath = '',
-    this.pendingFileName = '',
-    this.pendingContentType = '',
-    this.pendingByteSize = 0,
-  });
-
-  final String id;
-  final String typeKey;
-  final String imageData;
-  final String imageUrl;
-  final String imageStoragePath;
-  final String videoUrl;
-  final String videoStoragePath;
-  final String videoLabel;
-  final String previewImageData;
-  final Uint8List? pendingImageBytes;
-  final String pendingFilePath;
-  final String pendingFileName;
-  final String pendingContentType;
-  final int pendingByteSize;
-
-  bool get isImage => typeKey == GuideMediaAssetTypeCatalog.image;
-  bool get isVideo => typeKey == GuideMediaAssetTypeCatalog.video;
-  bool get hasPendingUpload =>
-      pendingImageBytes != null || pendingFilePath.trim().isNotEmpty;
-  bool get usesExternalUrl => !hasPendingUpload && _primaryUrl.isNotEmpty;
-  String get _primaryUrl => isImage ? imageUrl.trim() : videoUrl.trim();
-
-  Uint8List? get previewBytes {
-    final preferred = previewImageData.trim();
-    if (preferred.isNotEmpty) {
-      final decoded = _decodeDataUri(preferred);
-      if (decoded != null) {
-        return decoded;
-      }
-    }
-    final legacy = imageData.trim();
-    if (legacy.isEmpty) {
-      return null;
-    }
-    return _decodeDataUri(legacy);
-  }
-
-  GuideMediaAsset toAsset() {
-    return GuideMediaAsset(
-      id: id,
-      typeKey: typeKey,
-      imageData: imageData,
-      imageUrl: imageUrl,
-      imageStoragePath: imageStoragePath,
-      videoUrl: videoUrl,
-      videoStoragePath: videoStoragePath,
-      videoLabel: videoLabel,
-      previewImageData: previewImageData,
-    );
-  }
-
-  _GuideMediaDraft copyWith({
-    String? id,
-    String? typeKey,
-    String? imageData,
-    String? imageUrl,
-    String? imageStoragePath,
-    String? videoUrl,
-    String? videoStoragePath,
-    String? videoLabel,
-    String? previewImageData,
-    Uint8List? pendingImageBytes,
-    bool clearPendingImageBytes = false,
-    String? pendingFilePath,
-    String? pendingFileName,
-    String? pendingContentType,
-    int? pendingByteSize,
-  }) {
-    return _GuideMediaDraft(
-      id: id ?? this.id,
-      typeKey: typeKey ?? this.typeKey,
-      imageData: imageData ?? this.imageData,
-      imageUrl: imageUrl ?? this.imageUrl,
-      imageStoragePath: imageStoragePath ?? this.imageStoragePath,
-      videoUrl: videoUrl ?? this.videoUrl,
-      videoStoragePath: videoStoragePath ?? this.videoStoragePath,
-      videoLabel: videoLabel ?? this.videoLabel,
-      previewImageData: previewImageData ?? this.previewImageData,
-      pendingImageBytes: clearPendingImageBytes
-          ? null
-          : (pendingImageBytes ?? this.pendingImageBytes),
-      pendingFilePath: pendingFilePath ?? this.pendingFilePath,
-      pendingFileName: pendingFileName ?? this.pendingFileName,
-      pendingContentType: pendingContentType ?? this.pendingContentType,
-      pendingByteSize: pendingByteSize ?? this.pendingByteSize,
-    );
-  }
-
-  factory _GuideMediaDraft.fromAsset(GuideMediaAsset asset) {
-    return _GuideMediaDraft(
-      id: asset.id,
-      typeKey: asset.typeKey,
-      imageData: asset.imageData,
-      imageUrl: asset.imageUrl,
-      imageStoragePath: asset.imageStoragePath,
-      videoUrl: asset.videoUrl,
-      videoStoragePath: asset.videoStoragePath,
-      videoLabel: asset.videoLabel,
-      previewImageData: asset.previewImageData,
-    );
-  }
-
-  static Uint8List? _decodeDataUri(String raw) {
-    final value = raw.trim();
-    if (value.isEmpty) {
-      return null;
-    }
-    final base64Segment = value.startsWith('data:')
-        ? value.split(',').last
-        : value;
-    try {
-      return base64Decode(base64Segment);
-    } on FormatException {
-      return null;
-    }
-  }
 }
 
 enum _GuideMediaInputSource { local, url }
@@ -638,7 +502,7 @@ class _GuideCard extends StatelessWidget {
                           asset: asset,
                           accent: accent,
                           onTap: () =>
-                              _openAdminGuideMediaPreview(context, asset),
+                              openAdminMediaPreview(context, asset),
                         ),
                       ),
                   ],
@@ -753,401 +617,6 @@ class _GuideMediaPreviewCard extends StatelessWidget {
   }
 }
 
-void _openAdminGuideMediaPreview(BuildContext context, GuideMediaAsset asset) {
-  if (asset.isImage && asset.previewImageBytes != null) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => Dialog(
-        insetPadding: const EdgeInsets.all(20),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(22),
-          child: InteractiveViewer(
-            minScale: 0.8,
-            maxScale: 3,
-            child: Image.memory(
-              asset.previewImageBytes!,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-            ),
-          ),
-        ),
-      ),
-    );
-    return;
-  }
-
-  if (asset.isImage && asset.imageSource.isNotEmpty) {
-    showDialog<void>(
-      context: context,
-      builder: (context) =>
-          GuideMediaNetworkImageDialog(imageUrl: asset.imageSource),
-    );
-    return;
-  }
-
-  if (asset.isVideo && asset.hasVideoSource) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => GuideVideoPlayerSheet(
-        title: 'Preview Video',
-        videoUrl: asset.videoUrl,
-        accent: AppColors.adminPrimary,
-      ),
-    );
-  }
-}
-
-class _GuideAssetManagerCard extends StatelessWidget {
-  const _GuideAssetManagerCard({
-    required this.assets,
-    required this.isBusy,
-    required this.busyLabel,
-    required this.helperText,
-    required this.onAddImage,
-    required this.onAddVideo,
-    required this.onEditAsset,
-    required this.onRemoveAsset,
-  });
-
-  final List<_GuideMediaDraft> assets;
-  final bool isBusy;
-  final String? busyLabel;
-  final String helperText;
-  final VoidCallback onAddImage;
-  final VoidCallback onAddVideo;
-  final ValueChanged<int> onEditAsset;
-  final ValueChanged<int> onRemoveAsset;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceMuted,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: AbsorbPointer(
-            absorbing: isBusy,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (assets.isEmpty)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 18,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(1),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Text(
-                      'Belum ada foto atau video panduan.',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                if (assets.isNotEmpty)
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      const spacing = 12.0;
-                      final maxWidth = constraints.maxWidth;
-                      final columnCount = maxWidth >= 900
-                          ? 3
-                          : maxWidth >= 540
-                          ? 2
-                          : 1;
-                      final tileWidth =
-                          (maxWidth - ((columnCount - 1) * spacing)) /
-                          columnCount;
-                      return Wrap(
-                        spacing: spacing,
-                        runSpacing: spacing,
-                        children: [
-                          for (var index = 0; index < assets.length; index++)
-                            SizedBox(
-                              width: tileWidth,
-                              child: _GuideAssetEditorTile(
-                                asset: assets[index],
-                                index: index,
-                                onEditAsset: onEditAsset,
-                                onRemove: onRemoveAsset,
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: AppSecondaryButton(
-                        label: 'Tambah Foto',
-                        icon: Icons.photo_library_outlined,
-                        foregroundColor: AppColors.adminPrimary,
-                        borderColor: AppColors.adminAccent.withValues(
-                          alpha: 0.55,
-                        ),
-                        verticalPadding: 14,
-                        onPressed: isBusy ? null : onAddImage,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: AppSecondaryButton(
-                        label: 'Tambah Video',
-                        icon: Icons.video_library_outlined,
-                        foregroundColor: AppColors.adminPrimary,
-                        borderColor: AppColors.adminAccent.withValues(
-                          alpha: 0.55,
-                        ),
-                        verticalPadding: 14,
-                        onPressed: isBusy ? null : onAddVideo,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  helperText,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.textSecondary,
-                    height: 1.45,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (isBusy)
-          Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.72),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              alignment: Alignment.center,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 16,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox(
-                      width: 28,
-                      height: 28,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.8,
-                        color: AppColors.adminPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      busyLabel ?? 'Memproses aset...',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _GuideAssetEditorTile extends StatelessWidget {
-  const _GuideAssetEditorTile({
-    required this.asset,
-    required this.index,
-    required this.onEditAsset,
-    required this.onRemove,
-  });
-
-  final _GuideMediaDraft asset;
-  final int index;
-  final ValueChanged<int> onEditAsset;
-  final ValueChanged<int> onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InkWell(
-            onTap: () => _openAdminGuideMediaPreview(context, asset.toAsset()),
-            borderRadius: BorderRadius.circular(14),
-            child: Stack(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: GuideMediaThumbnail(
-                      accent: AppColors.adminPrimary,
-                      memoryBytes: asset.previewBytes,
-                      networkUrl: asset.isImage ? asset.imageUrl.trim() : null,
-                      isVideo: asset.isVideo,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 10,
-                  left: 10,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.92),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          asset.isImage
-                              ? Icons.photo_outlined
-                              : Icons.play_circle_outline_rounded,
-                          size: 15,
-                          color: AppColors.adminPrimary,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          asset.isImage ? 'Foto' : 'Video',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: AppColors.adminPrimary,
-                                fontWeight: FontWeight.w800,
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 10,
-                  right: 10,
-                  child: Tooltip(
-                    message: 'Hapus aset',
-                    child: InkWell(
-                      onTap: () => onRemove(index),
-                      borderRadius: BorderRadius.circular(999),
-                      child: Ink(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.94),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: AppColors.danger.withValues(alpha: 0.20),
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: AppColors.danger,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            asset.isImage
-                ? 'Foto panduan siap dipakai'
-                : 'Video panduan siap dipakai',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _assetDescription(),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: AppColors.textSecondary,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: AppSecondaryButton(
-              label: asset.isImage ? 'Ubah Foto' : 'Ubah Video',
-              icon: Icons.edit_outlined,
-              foregroundColor: AppColors.adminPrimary,
-              borderColor: AppColors.adminAccent.withValues(alpha: 0.55),
-              verticalPadding: 12,
-              onPressed: () => onEditAsset(index),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _assetDescription() {
-    if (asset.isImage) {
-      if (asset.hasPendingUpload) {
-        return 'Foto lokal siap diunggah saat perubahan disimpan.';
-      }
-      if (asset.imageStoragePath.trim().isNotEmpty) {
-        return 'Foto ini diambil dari layanan media aplikasi dan akan di-cache di perangkat pasien.';
-      }
-      return 'Foto ini akan diambil dari tautan luar dan di-cache di perangkat pasien.';
-    }
-    final label = asset.videoLabel.trim();
-    if (label.isNotEmpty) {
-      return label;
-    }
-    if (asset.hasPendingUpload) {
-      return 'Video lokal siap diunggah saat perubahan disimpan.';
-    }
-    final uri = Uri.tryParse(asset.videoUrl);
-    final host = uri?.host.trim() ?? '';
-    if (host.isNotEmpty) {
-      return 'Sumber video: $host';
-    }
-    return 'Video ini akan tampil langsung di langkah panduan pasien.';
-  }
-}
-
 class _GuideFormSheet extends StatefulWidget {
   const _GuideFormSheet({this.step});
 
@@ -1194,7 +663,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
   final _numberController = TextEditingController();
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
-  final List<_GuideMediaDraft> _mediaAssets = [];
+  final List<AdminMediaDraft> _mediaAssets = [];
   final CloudinaryUploadService _uploadService = CloudinaryUploadService();
   bool _didSetInitialValues = false;
   int? _initialSuggestedNumber;
@@ -1226,7 +695,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
     _descriptionController.text = step.description;
     _mediaAssets
       ..clear()
-      ..addAll(step.displayMediaAssets.map(_GuideMediaDraft.fromAsset));
+      ..addAll(step.displayMediaAssets.map(AdminMediaDraft.fromAsset));
     _didSetInitialValues = true;
   }
 
@@ -1433,7 +902,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
         final compressed = _buildCompressedImageBytes(sourceBytes);
         _applyDraft(
           replaceIndex: replaceIndex,
-          draft: _GuideMediaDraft(
+          draft: AdminMediaDraft(
             id: replaceIndex == null
                 ? 'guide-media-${DateTime.now().microsecondsSinceEpoch}'
                 : _mediaAssets[replaceIndex].id,
@@ -1460,7 +929,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
     }
     _applyDraft(
       replaceIndex: replaceIndex,
-      draft: _GuideMediaDraft(
+      draft: AdminMediaDraft(
         id: replaceIndex == null
             ? 'guide-media-${DateTime.now().microsecondsSinceEpoch}'
             : previousAsset!.id,
@@ -1519,7 +988,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
         final fallbackLabel = _fileNameWithoutExtension(file.name);
         _applyDraft(
           replaceIndex: replaceIndex,
-          draft: _GuideMediaDraft(
+          draft: AdminMediaDraft(
             id: replaceIndex == null
                 ? 'guide-media-${DateTime.now().microsecondsSinceEpoch}'
                 : previousAsset!.id,
@@ -1556,7 +1025,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
       );
       _applyDraft(
         replaceIndex: replaceIndex,
-        draft: _GuideMediaDraft(
+        draft: AdminMediaDraft(
           id: replaceIndex == null
               ? 'guide-media-${DateTime.now().microsecondsSinceEpoch}'
               : previousAsset!.id,
@@ -1794,7 +1263,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
 
   void _applyDraft({
     required int? replaceIndex,
-    required _GuideMediaDraft draft,
+    required AdminMediaDraft draft,
   }) {
     if (!mounted) {
       return;
@@ -1949,7 +1418,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
   }
 
   Future<GuideMediaAsset> _persistSingleDraft({
-    required _GuideMediaDraft draft,
+    required AdminMediaDraft draft,
     required String stepId,
   }) async {
     if (draft.isImage && draft.pendingImageBytes != null) {
@@ -2193,10 +1662,13 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
               ),
               const SizedBox(height: 14),
               const SizedBox(height: 8),
-              _GuideAssetManagerCard(
+              AdminAssetManagerCard(
                 assets: _mediaAssets,
                 isBusy: _isAssetBusy,
                 busyLabel: _effectiveAssetBusyLabel,
+                accentColor: _guideAccentForNumber(
+                  int.tryParse(_numberController.text.trim()) ?? 1,
+                ),
                 helperText:
                     'Foto lokal: JPG/JPEG/PNG/WEBP, maks 6 MB, akan dikompres sebelum diunggah. Video lokal: MP4/MOV/M4V/WEBM, maks 25 MB. $_cloudinarySetupHint',
                 onAddImage: () {

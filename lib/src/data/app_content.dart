@@ -27,6 +27,7 @@ class EducationTopic {
     required this.description,
     required this.highlightTitle,
     required this.bullets,
+    this.mediaAssets = const [],
   });
 
   final String id;
@@ -35,6 +36,20 @@ class EducationTopic {
   final String description;
   final String highlightTitle;
   final List<String> bullets;
+  final List<GuideMediaAsset> mediaAssets;
+
+  List<GuideMediaAsset> get displayMediaAssets => mediaAssets;
+
+  List<GuideMediaAsset> get imageAssets => displayMediaAssets
+      .where((item) => item.isImage && item.hasImageSource)
+      .toList(growable: false);
+
+  List<GuideMediaAsset> get videoAssets => displayMediaAssets
+      .where((item) => item.isVideo && item.hasVideoSource)
+      .toList(growable: false);
+
+  bool get hasImage => imageAssets.isNotEmpty;
+  bool get hasVideo => videoAssets.isNotEmpty;
 
   EducationTopic copyWith({
     String? id,
@@ -43,6 +58,7 @@ class EducationTopic {
     String? description,
     String? highlightTitle,
     List<String>? bullets,
+    List<GuideMediaAsset>? mediaAssets,
   }) {
     return EducationTopic(
       id: id ?? this.id,
@@ -51,6 +67,7 @@ class EducationTopic {
       description: description ?? this.description,
       highlightTitle: highlightTitle ?? this.highlightTitle,
       bullets: bullets ?? this.bullets,
+      mediaAssets: mediaAssets ?? this.mediaAssets,
     );
   }
 
@@ -62,6 +79,7 @@ class EducationTopic {
       'description': description,
       'highlightTitle': highlightTitle,
       'bullets': bullets,
+      'mediaAssets': mediaAssets.map((item) => item.toJson()).toList(),
     };
   }
 
@@ -75,6 +93,14 @@ class EducationTopic {
       bullets: (json['bullets'] as List<dynamic>? ?? const [])
           .map((item) => item.toString())
           .toList(),
+      mediaAssets: (json['mediaAssets'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map(
+            (item) => GuideMediaAsset.fromJson(
+              item.map((key, value) => MapEntry(key.toString(), value)),
+            ),
+          )
+          .toList(growable: false),
     );
   }
 }
