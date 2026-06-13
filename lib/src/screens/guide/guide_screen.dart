@@ -10,13 +10,9 @@ import '../../widgets/guide_video_player_sheet.dart';
 import '../education/education_screen.dart';
 
 Color _guideAccentForNumber(int number) {
-  const palette = <Color>[
-    AppColors.primary,
-    AppColors.accent,
-    AppColors.success,
-    AppColors.warning,
-  ];
-  return palette[(number - 1) % palette.length];
+  // Lerp from primaryDark (deep blue) to secondary (vibrant teal) across 7 steps
+  final t = (number - 1).clamp(0, 6) / 6.0;
+  return Color.lerp(AppColors.primaryDark, AppColors.secondary, t) ?? AppColors.primary;
 }
 
 class GuideScreen extends StatefulWidget {

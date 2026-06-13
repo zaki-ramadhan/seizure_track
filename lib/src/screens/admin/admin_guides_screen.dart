@@ -33,13 +33,9 @@ class _GuideMediaProcessingException implements Exception {
 enum _GuideMediaInputSource { local, url }
 
 Color _guideAccentForNumber(int number) {
-  const palette = <Color>[
-    AppColors.adminPrimary,
-    AppColors.adminAccent,
-    AppColors.success,
-    AppColors.warning,
-  ];
-  return palette[(number - 1) % palette.length];
+  // Lerp from adminPrimaryDark (deep green) to adminPrimary (forest green) across 7 steps
+  final t = (number - 1).clamp(0, 6) / 6.0;
+  return Color.lerp(AppColors.adminPrimaryDark, AppColors.adminPrimary, t) ?? AppColors.adminPrimary;
 }
 
 class AdminGuidesScreen extends StatefulWidget {
