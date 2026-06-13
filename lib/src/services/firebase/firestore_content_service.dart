@@ -29,11 +29,23 @@ class FirestoreContentService {
         .limit(1)
         .get()
         .timeout(_operationTimeout);
-    final guides = await _guideSteps.limit(1).get().timeout(_operationTimeout);
+    
+    final guidesQuery = await _guideSteps.get().timeout(_operationTimeout);
+    final hasUpdatedGuides = guidesQuery.docs.any((doc) => doc.id == 'guide-7');
+    if (!hasUpdatedGuides && guidesQuery.docs.isNotEmpty) {
+      for (final doc in guidesQuery.docs) {
+        if (doc.id.startsWith('guide-')) {
+          await _guideSteps.doc(doc.id).delete().timeout(_operationTimeout);
+        }
+      }
+    }
+
     final reminders = await _reminders
         .limit(1)
         .get()
         .timeout(_operationTimeout);
+    
+    final guides = await _guideSteps.limit(1).get().timeout(_operationTimeout);
     if (topics.docs.isNotEmpty &&
         guides.docs.isNotEmpty &&
         reminders.docs.isNotEmpty) {

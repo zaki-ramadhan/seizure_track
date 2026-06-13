@@ -514,14 +514,14 @@ class AppContentDefaults {
     GuideStep(
       id: 'guide-1',
       number: 1,
-      title: 'Tetap tenang dan pastikan anak aman',
+      title: 'Baringkan anak pada tempat aman',
       description:
           'Pindahkan benda keras atau tajam di sekitar anak agar tidak melukai tubuhnya saat kejang berlangsung.',
     ),
     GuideStep(
       id: 'guide-2',
       number: 2,
-      title: 'Posisikan anak miring ke samping',
+      title: 'Miringkan kepala ke salah satu sisi',
       description:
           'Posisi miring membantu jalan napas tetap terbuka dan mengurangi risiko tersedak saat ada air liur atau muntah.',
     ),
@@ -535,16 +535,30 @@ class AppContentDefaults {
     GuideStep(
       id: 'guide-4',
       number: 4,
-      title: 'Jangan masukkan apa pun ke mulut anak',
+      title: 'Jangan masukkan benda apa pun ke dalam mulut anak',
       description:
-          'Hindari sendok, jari, kain, atau obat oral saat kejang masih berlangsung.',
+          'Hindari sendok, jari, kain, empeng, atau obat oral saat kejang masih berlangsung karena berisiko menyumbat jalan napas.',
     ),
     GuideStep(
       id: 'guide-5',
       number: 5,
-      title: 'Catat durasi dan kondisi anak',
+      title: 'Jangan menahan gerakan kejang',
       description:
-          'Simpan waktu kejadian, durasi, suhu tubuh, dan tindakan yang dilakukan setelah kejang selesai.',
+          'Hindari memegangi atau menahan tubuh anak secara paksa saat kejang, biarkan kejang selesai dengan sendirinya sambil terus diawasi.',
+    ),
+    GuideStep(
+      id: 'guide-6',
+      number: 6,
+      title: 'Catat waktu mulai kejang',
+      description:
+          'Perhatikan jam dan catat durasi kejang, suhu tubuh, serta gejala lain untuk dilaporkan ke dokter jika perlu.',
+    ),
+    GuideStep(
+      id: 'guide-7',
+      number: 7,
+      title: 'Hubungi tenaga kesehatan jika kejang > 5 menit',
+      description:
+          'Jika kejang berlangsung lebih dari 5 menit, segera bawa anak ke fasilitas pelayanan kesehatan terdekat.',
     ),
   ];
 

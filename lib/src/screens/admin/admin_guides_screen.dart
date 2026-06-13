@@ -325,7 +325,7 @@ class _GuidesHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Susun panduan langkah yang tampil untuk penanganan pertama kejang demam.',
+                      'Susun panduan darurat yang tampil untuk penanganan pertama kejang demam.',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppColors.textSecondary,
                         height: 1.45,
@@ -1246,7 +1246,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
     if (_mediaAssets.length >= _maxMediaAssetCount) {
       AppFeedback.warning(
         context,
-        'Maksimal $_maxMediaAssetCount aset untuk satu panduan langkah.',
+        'Maksimal $_maxMediaAssetCount aset untuk satu panduan darurat.',
       );
       return false;
     }
@@ -1254,7 +1254,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
         _videoAssetCount >= _maxVideoAssetCount) {
       AppFeedback.warning(
         context,
-        'Maksimal $_maxVideoAssetCount video untuk satu panduan langkah.',
+        'Maksimal $_maxVideoAssetCount video untuk satu panduan darurat.',
       );
       return false;
     }

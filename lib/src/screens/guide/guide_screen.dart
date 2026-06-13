@@ -59,19 +59,19 @@ class _GuideScreenState extends State<GuideScreen> {
 
     if (steps.isEmpty) {
       return AppShell(
-        title: 'Panduan Langkah',
+        title: 'Panduan Darurat',
         bottomTab: AppBottomTab.education,
         fallbackRoute: EducationScreen.routeName,
         child: const Center(
           child: AppEmptyState(
-            message: 'Belum ada panduan langkah kejang demam.',
+            message: 'Belum ada panduan darurat kejang demam.',
           ),
         ),
       );
     }
 
     return AppShell(
-      title: 'Panduan Langkah',
+      title: 'Panduan Darurat',
       bottomTab: AppBottomTab.education,
       fallbackRoute: EducationScreen.routeName,
       child: ListView.separated(

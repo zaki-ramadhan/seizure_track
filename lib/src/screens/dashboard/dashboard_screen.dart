@@ -48,7 +48,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         tint: AppColors.primary,
       ),
       const FeatureItem(
-        title: 'Panduan Langkah',
+        title: 'Panduan Darurat',
         subtitle: '',
         icon: Icons.fact_check_outlined,
         routeName: GuideScreen.routeName,
