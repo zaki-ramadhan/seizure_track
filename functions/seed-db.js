@@ -1,25 +1,12 @@
-const admin = require("firebase-admin");
-const args = process.argv.slice(2);
-const cliProjectId = args.find(arg => arg.startsWith("--project="))?.split("=")[1];
-const projectId = cliProjectId || process.env.GCP_PROJECT;
+const fs = require('fs');
+const https = require('https');
+const path = require('path');
+const os = require('os');
+const { execSync } = require('child_process');
 
-try {
-  if (projectId) {
-    admin.initializeApp({
-      projectId: projectId
-    });
-  } else {
-    admin.initializeApp();
-  }
-} catch (e) {
-  console.warn("initializeApp failed, trying with default configuration:", e.message);
-  admin.initializeApp({
-    credential: admin.credential.applicationDefault()
-  });
-}
+const projectId = "seizure-track-969";
 
-const db = admin.firestore();
-
+// Data definitions
 const guideSteps = [
   {
     id: "guide-1",
@@ -145,43 +132,156 @@ const reminders = [
   }
 ];
 
+// Helper to convert JS object to Firestore REST fields structure
+function toFirestoreValue(val) {
+  if (typeof val === 'string') {
+    return { stringValue: val };
+  }
+  if (typeof val === 'number') {
+    if (Number.isInteger(val)) {
+      return { integerValue: val.toString() };
+    } else {
+      return { doubleValue: val };
+    }
+  }
+  if (typeof val === 'boolean') {
+    return { booleanValue: val };
+  }
+  if (Array.isArray(val)) {
+    return { arrayValue: { values: val.map(toFirestoreValue) } };
+  }
+  if (val === null) {
+    return { nullValue: "NULL_VALUE" };
+  }
+  if (typeof val === 'object') {
+    const fields = {};
+    for (const k of Object.keys(val)) {
+      fields[k] = toFirestoreValue(val[k]);
+    }
+    return { mapValue: { fields } };
+  }
+  return { stringValue: String(val) };
+}
+
+// Helper for https requests
+function httpRequest(options, postData = null) {
+  return new Promise((resolve, reject) => {
+    const req = https.request(options, (res) => {
+      let data = '';
+      res.on('data', (chunk) => { data += chunk; });
+      res.on('end', () => {
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          resolve(data ? JSON.parse(data) : {});
+        } else {
+          reject(new Error(`Status ${res.statusCode}: ${data}`));
+        }
+      });
+    });
+    req.on('error', (e) => reject(e));
+    if (postData) {
+      req.write(postData);
+    }
+    req.end();
+  });
+}
+
 async function seed() {
-  console.log("Starting Firestore Database Seeding via Firebase CLI...");
-  
   try {
-    const batch = db.batch();
-    
-    console.log("Preparing guide_steps...");
-    const guidesQuery = await db.collection("guide_steps").get();
-    for (const doc of guidesQuery.docs) {
-      batch.delete(doc.ref);
-    }
-    for (const step of guideSteps) {
-      batch.set(db.collection("guide_steps").doc(step.id), step);
+    console.log("Refreshing Firebase CLI credentials...");
+    try {
+      execSync('firebase projects:list', { stdio: 'ignore' });
+      console.log("Token refreshed via Firebase CLI.");
+    } catch (e) {
+      console.warn("Could not refresh token via CLI command, attempting to use existing token:", e.message);
     }
 
-    console.log("Preparing education_topics...");
-    const topicsQuery = await db.collection("education_topics").get();
-    for (const doc of topicsQuery.docs) {
-      batch.delete(doc.ref);
-    }
-    for (const topic of educationTopics) {
-      batch.set(db.collection("education_topics").doc(topic.id), topic);
+    // Load config
+    let configPath = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
+    if (!fs.existsSync(configPath)) {
+      configPath = path.join(process.env.APPDATA || '', 'configstore', 'firebase-tools.json');
     }
 
-    console.log("Preparing reminders...");
-    const remindersQuery = await db.collection("reminders").get();
-    for (const doc of remindersQuery.docs) {
-      batch.delete(doc.ref);
-    }
-    for (const reminder of reminders) {
-      batch.set(db.collection("reminders").doc(reminder.id), reminder);
+    if (!fs.existsSync(configPath)) {
+      console.error(`Config file not found at ${configPath}`);
+      process.exit(1);
     }
 
-    await batch.commit();
-    console.log("Database successfully seeded!");
-  } catch (error) {
-    console.error("Error during database seeding:", error);
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    const accessToken = config.tokens?.access_token;
+    if (!accessToken) {
+      console.error("No access token found in config.");
+      process.exit(1);
+    }
+
+    // Seeding collections
+    const collections = [
+      { name: "guide_steps", data: guideSteps },
+      { name: "education_topics", data: educationTopics },
+      { name: "reminders", data: reminders }
+    ];
+
+    for (const coll of collections) {
+      console.log(`\nProcessing collection: ${coll.name}...`);
+
+      // 1. List and Delete existing
+      console.log(`Listing existing documents in ${coll.name}...`);
+      const listUrl = `/v1/projects/${projectId}/databases/(default)/documents/${coll.name}`;
+      let existingDocs = [];
+      try {
+        const listRes = await httpRequest({
+          hostname: 'firestore.googleapis.com',
+          path: listUrl,
+          method: 'GET',
+          headers: { 'Authorization': `Bearer ${accessToken}` }
+        });
+        if (listRes.documents) {
+          existingDocs = listRes.documents;
+        }
+      } catch (e) {
+        console.warn(`Could not list ${coll.name} (it might be empty):`, e.message);
+      }
+
+      console.log(`Found ${existingDocs.length} documents to delete.`);
+      for (const doc of existingDocs) {
+        // Ensure leading slash and prefix with /v1
+        const docPath = doc.name.startsWith('/') ? doc.name : '/' + doc.name;
+        console.log(`Deleting: ${docPath}...`);
+        await httpRequest({
+          hostname: 'firestore.googleapis.com',
+          path: `/v1${docPath}`,
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${accessToken}` }
+        });
+      }
+
+      // 2. Write new
+      console.log(`Writing ${coll.data.length} new documents to ${coll.name}...`);
+      for (const item of coll.data) {
+        const docId = item.id;
+        const firestoreFields = {};
+        for (const k of Object.keys(item)) {
+          firestoreFields[k] = toFirestoreValue(item[k]);
+        }
+        const body = JSON.stringify({ fields: firestoreFields });
+
+        const patchUrl = `/v1/projects/${projectId}/databases/(default)/documents/${coll.name}/${docId}`;
+        console.log(`Writing: ${coll.name}/${docId}...`);
+        await httpRequest({
+          hostname: 'firestore.googleapis.com',
+          path: patchUrl,
+          method: 'PATCH',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(body)
+          }
+        }, body);
+      }
+    }
+
+    console.log("\nDatabase successfully seeded via REST API!");
+  } catch (e) {
+    console.error("Error during seeding:", e.message);
     process.exit(1);
   }
 }
