@@ -111,9 +111,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           const SizedBox(height: 12),
           _ManageSectionCard(
-            title: 'Panduan Penanganan',
+            title: 'Panduan Darurat',
             description:
-                'Susun urutan langkah penanganan pertama yang tampil untuk pasien.',
+                'Susun urutan panduan darurat penanganan pertama kejang demam.',
             icon: Icons.route_rounded,
             tint: AppColors.adminAccent,
             onTap: () {
@@ -270,7 +270,7 @@ class _SummaryOverviewCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 _SummaryMetricTile(
                   value: '$guideCount',
-                  label: 'Langkah panduan',
+                  label: 'Panduan darurat',
                   icon: Icons.route_rounded,
                   tint: AppColors.success,
                 ),

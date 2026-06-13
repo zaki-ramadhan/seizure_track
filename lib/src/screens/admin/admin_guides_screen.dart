@@ -99,7 +99,7 @@ class _AdminGuidesScreenState extends State<AdminGuidesScreen> {
         : '${filteredSteps.length} dari ${steps.length}';
 
     return AdminShell(
-      title: 'Panduan Penanganan',
+      title: 'Panduan Darurat',
       bottomTab: AdminBottomTab.guides,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
