@@ -82,13 +82,34 @@ class AppSessionController extends ChangeNotifier {
         _currentUser = null;
         _sessionMode = null;
       } else {
-        final readyUser = await _authService.ensureFreshSession(authUser);
-        _currentUser = await _loadProfileForAuthUser(readyUser);
-        _sessionMode = _currentUser!.isAdmin
+        AppUser? profile;
+        try {
+          final readyUser = await _authService.ensureFreshSession(authUser);
+          profile = await _loadProfileForAuthUser(readyUser);
+          await _cacheService.saveUser(profile);
+          await _cacheService.saveActiveEmail(profile.email);
+          await _cacheService.saveActiveSessionMode(
+            profile.isAdmin ? 'admin' : 'user',
+          );
+        } catch (error) {
+          debugPrint('AppSessionController.load network failed, trying offline cache: $error');
+          final email = authUser.email ?? '';
+          if (email.isNotEmpty) {
+            profile = await _cacheService.getUserByEmail(email);
+          }
+          profile ??= await _cacheService.getStoredUser();
+          if (profile == null) {
+            rethrow;
+          }
+        }
+        _currentUser = profile;
+        _sessionMode = profile.isAdmin
             ? SessionMode.admin
             : SessionMode.user;
-        await _syncCurrentDevicePushToken();
-        await _primeDisplayNotificationPermission();
+        try {
+          await _syncCurrentDevicePushToken();
+          await _primeDisplayNotificationPermission();
+        } catch (_) {}
       }
     } catch (error, stackTrace) {
       debugPrint('AppSessionController.load failed: $error');
@@ -134,11 +155,16 @@ class AppSessionController extends ChangeNotifier {
         childProfiles: [firstChild],
         activeChildId: firstChild.id,
       );
+      await _cacheService.saveUser(user);
+      await _cacheService.saveActiveEmail(user.email);
+      await _cacheService.saveActiveSessionMode('user');
       _currentUser = user;
       _sessionMode = SessionMode.user;
       await _syncCurrentDevicePushToken();
       await _primeDisplayNotificationPermission();
-      await _notificationService.syncForUser(user);
+      try {
+        await _notificationService.syncForUser(user);
+      } catch (_) {}
       notifyListeners();
       return null;
     } on FirebaseAuthException catch (error) {
@@ -167,11 +193,18 @@ class AppSessionController extends ChangeNotifier {
       }
       final readyUser = await _authService.ensureFreshSession(authUser);
       final profile = await _loadProfileForAuthUser(readyUser);
+      await _cacheService.saveUser(profile);
+      await _cacheService.saveActiveEmail(profile.email);
+      await _cacheService.saveActiveSessionMode(
+        profile.isAdmin ? 'admin' : 'user',
+      );
       _currentUser = profile;
       _sessionMode = profile.isAdmin ? SessionMode.admin : SessionMode.user;
       await _syncCurrentDevicePushToken();
       await _primeDisplayNotificationPermission();
-      await _notificationService.syncForUser(profile);
+      try {
+        await _notificationService.syncForUser(profile);
+      } catch (_) {}
       notifyListeners();
       return null;
     } on FirebaseAuthException catch (error) {
@@ -234,7 +267,12 @@ class AppSessionController extends ChangeNotifier {
         phone: phone.trim(),
         address: address.trim(),
       );
-      await _userService.updateUser(updated);
+      try {
+        await _userService.updateUser(updated);
+      } catch (error) {
+        debugPrint('AppSessionController.updateProfile cloud sync failed: $error');
+      }
+      await _cacheService.saveUser(updated);
       _currentUser = updated;
       _sessionMode = SessionMode.user;
       notifyListeners();
@@ -534,11 +572,20 @@ class AppSessionController extends ChangeNotifier {
   }
 
   Future<void> _persistCurrentUser(AppUser user) async {
-    await _userService.updateUser(user);
-    await _notificationService.syncForUser(user);
+    try {
+      await _userService.updateUser(user);
+    } catch (error) {
+      debugPrint('AppSessionController._persistCurrentUser failed to sync to cloud (offline?): $error');
+    }
+    await _cacheService.saveUser(user);
+    try {
+      await _notificationService.syncForUser(user);
+    } catch (_) {}
     _currentUser = user;
     _sessionMode = user.isAdmin ? SessionMode.admin : SessionMode.user;
-    await _syncCurrentDevicePushToken();
+    try {
+      await _syncCurrentDevicePushToken();
+    } catch (_) {}
     notifyListeners();
   }
 

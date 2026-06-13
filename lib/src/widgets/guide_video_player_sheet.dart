@@ -46,7 +46,7 @@ class _GuideVideoPlayerSheetState extends State<GuideVideoPlayerSheet> {
     _videoController = controller;
     _chewieController = ChewieController(
       videoPlayerController: controller,
-      autoPlay: false,
+      autoPlay: true,
       looping: false,
       allowMuting: true,
       allowFullScreen: true,

@@ -24,7 +24,7 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _parentNameController = TextEditingController();
-  final _emailController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _childNameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _addressController = TextEditingController();
@@ -34,7 +34,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void dispose() {
     _parentNameController.dispose();
-    _emailController.dispose();
+    _usernameController.dispose();
     _childNameController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
@@ -54,10 +54,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _isSubmitting = true;
     });
 
+    final input = _usernameController.text.trim();
+    final email = input.contains('@') ? input : '${input.toLowerCase()}@seizuretrack.test';
+
     final session = AppSessionScope.of(context);
     final message = await session.register(
       parentName: _parentNameController.text,
-      email: _emailController.text,
+      email: email,
       password: _passwordController.text,
       childName: _childNameController.text,
       phone: _phoneController.text,
@@ -117,14 +120,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   const SizedBox(height: 16),
                   AppTextField(
-                    label: 'Email',
-                    hintText: 'Masukkan email',
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
+                    label: 'Username',
+                    hintText: 'Masukkan username',
+                    controller: _usernameController,
+                    keyboardType: TextInputType.text,
                     textInputAction: TextInputAction.next,
                     isRequired: true,
-                    prefixIcon: const Icon(Icons.mail_outline_rounded),
-                    validator: FormValidators.email,
+                    prefixIcon: const Icon(Icons.person_outline_rounded),
+                    validator: FormValidators.username,
                   ),
                   const SizedBox(height: 16),
                   AppTextField(

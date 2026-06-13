@@ -457,6 +457,14 @@ class AppContentDefaults {
         'Sering terjadi pada anak yang sebelumnya tampak sehat.',
         'Tetap perlu dipantau agar penanganan awal dilakukan dengan tepat.',
       ],
+      mediaAssets: [
+        GuideMediaAsset(
+          id: 'asset-def-video',
+          typeKey: GuideMediaAssetTypeCatalog.video,
+          videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+          videoLabel: 'Video Pengertian Kejang Demam',
+        ),
+      ],
     ),
     EducationTopic(
       id: 'topic-causes',
@@ -470,6 +478,14 @@ class AppContentDefaults {
         'Infeksi virus atau bakteri pada anak.',
         'Riwayat kejang demam pada keluarga dapat meningkatkan risiko.',
       ],
+      mediaAssets: [
+        GuideMediaAsset(
+          id: 'asset-causes-video',
+          typeKey: GuideMediaAssetTypeCatalog.video,
+          videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
+          videoLabel: 'Video Penyebab Kejang Demam',
+        ),
+      ],
     ),
     EducationTopic(
       id: 'topic-symptoms',
@@ -482,6 +498,14 @@ class AppContentDefaults {
         'Tubuh kaku atau bergerak tersentak berulang.',
         'Tatapan kosong atau mata mendelik ke atas.',
         'Setelah kejang, anak bisa tampak lemas atau mengantuk.',
+      ],
+      mediaAssets: [
+        GuideMediaAsset(
+          id: 'asset-symptoms-video',
+          typeKey: GuideMediaAssetTypeCatalog.video,
+          videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
+          videoLabel: 'Video Tanda Gejala Kejang',
+        ),
       ],
     ),
   ];

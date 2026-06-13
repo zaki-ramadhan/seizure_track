@@ -52,10 +52,10 @@ class _IncidentScreenState extends State<IncidentScreen> {
   int _historyBadgeVersion = 0;
   IncidentRecord? _editingRecord;
 
-  final Set<String> selectedActions = {'Miringkan badan', 'Longgarkan pakaian'};
+  final Set<String> selectedActions = {'Miringkan kepala', 'Longgarkan pakaian'};
 
   final List<String> actions = const [
-    'Miringkan badan',
+    'Miringkan kepala',
     'Longgarkan pakaian',
     'Kompres hangat',
     'Memberikan obat penurun panas',
@@ -136,7 +136,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
       selectedActions.add(action);
     }
     if (selectedActions.isEmpty) {
-      selectedActions.addAll(const ['Miringkan badan', 'Longgarkan pakaian']);
+      selectedActions.addAll(const ['Miringkan kepala', 'Longgarkan pakaian']);
     }
     _draftSchedules
       ..clear()
@@ -339,7 +339,7 @@ class _IncidentScreenState extends State<IncidentScreen> {
     _durationNotifier.value = durationOptions[1];
     selectedActions
       ..clear()
-      ..addAll(const ['Miringkan badan', 'Longgarkan pakaian']);
+      ..addAll(const ['Miringkan kepala', 'Longgarkan pakaian']);
     _draftSchedules.clear();
     _initialRelatedScheduleIds.clear();
     _submitted = false;

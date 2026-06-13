@@ -23,7 +23,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isSubmitting = false;
 
@@ -43,7 +43,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -61,9 +61,12 @@ class _LoginScreenState extends State<LoginScreen> {
       _isSubmitting = true;
     });
 
+    final input = _usernameController.text.trim();
+    final email = input.contains('@') ? input : '${input.toLowerCase()}@seizuretrack.test';
+
     final session = AppSessionScope.of(context);
     final message = await session.login(
-      email: _emailController.text,
+      email: email,
       password: _passwordController.text,
     );
     if (!mounted) {
@@ -121,14 +124,14 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 children: [
                   AppTextField(
-                    label: 'Email',
-                    hintText: 'Masukkan email',
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
+                    label: 'Username',
+                    hintText: 'Masukkan username',
+                    controller: _usernameController,
+                    keyboardType: TextInputType.text,
                     textInputAction: TextInputAction.next,
                     isRequired: true,
-                    prefixIcon: const Icon(Icons.mail_outline_rounded),
-                    validator: FormValidators.email,
+                    prefixIcon: const Icon(Icons.person_outline_rounded),
+                    validator: FormValidators.username,
                   ),
                   const SizedBox(height: 16),
                   AppTextField(

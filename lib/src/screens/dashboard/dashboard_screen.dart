@@ -78,7 +78,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
         children: [
           HeroInfoCard(
-            title: 'Selamat datang,\n${session.parentName}',
+            title: 'Selamat datang,\nIbu ${session.parentName}',
             titleStyle: Theme.of(context).textTheme.headlineSmall?.copyWith(
               color: Colors.white,
               fontWeight: FontWeight.w600,

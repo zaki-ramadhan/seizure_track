@@ -70,7 +70,7 @@ class _SeizureTrackStartupAppState extends State<_SeizureTrackStartupApp> {
         options: DefaultFirebaseOptions.currentPlatform,
       );
       FirebaseFirestore.instance.settings = const Settings(
-        persistenceEnabled: false,
+        persistenceEnabled: true,
       );
 
       final cacheService = LocalCacheService();

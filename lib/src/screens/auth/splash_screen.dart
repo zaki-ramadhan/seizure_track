@@ -166,15 +166,48 @@ class _SplashContent extends StatelessWidget {
             opacity: titleOpacity,
             child: SlideTransition(
               position: titleOffset,
-              child: Text(
-                'Seizure-Track\nmembantu orang tua memulai dengan lebih tenang.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  color: AppColors.primaryDark,
-                  fontWeight: FontWeight.w800,
-                  height: 1.18,
-                  letterSpacing: -0.9,
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Seizure-Track\nmembantu orang tua memulai dengan lebih tenang.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      color: AppColors.primaryDark,
+                      fontWeight: FontWeight.w800,
+                      height: 1.18,
+                      letterSpacing: -0.9,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Dibuat oleh: Imelda Mawarni',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Dosen Pembimbing 1:\nNs. Nanang Saprudin, S.Kep., M.Kep.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                      height: 1.3,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Dosen Pembimbing 2:\nNs Neneng Aria Nengsih, S.Kep., M.Kep.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

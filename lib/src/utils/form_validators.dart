@@ -85,4 +85,22 @@ class FormValidators {
     }
     return null;
   }
+
+  static String? username(String? value) {
+    final required = requiredField(value, label: 'Username');
+    if (required != null) {
+      return required;
+    }
+
+    final trimmed = value!.trim();
+    if (trimmed.length < 3) {
+      return 'Username minimal 3 karakter.';
+    }
+
+    final usernamePattern = RegExp(r'^[a-zA-Z0-9_]+$');
+    if (!usernamePattern.hasMatch(trimmed)) {
+      return 'Username hanya boleh berisi huruf, angka, dan underscore.';
+    }
+    return null;
+  }
 }
