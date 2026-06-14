@@ -1399,155 +1399,194 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    return Container(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                widget.topic == null ? 'Tambah Materi' : 'Ubah Materi',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 18),
-              AppTextField(
-                label: 'Kategori materi',
-                hintText: 'Misal: Pengertian',
-                controller: _tabLabelController,
-                isRequired: true,
-                validator: (value) => (value == null || value.trim().isEmpty)
-                    ? 'Kategori materi wajib diisi.'
-                    : null,
-              ),
-              const SizedBox(height: 14),
-              AppTextField(
-                label: 'Judul materi',
-                hintText: 'Masukkan judul materi',
-                controller: _titleController,
-                isRequired: true,
-                validator: (value) => (value == null || value.trim().isEmpty)
-                    ? 'Judul materi wajib diisi.'
-                    : null,
-              ),
-              const SizedBox(height: 14),
-              AppTextField(
-                label: 'Deskripsi materi',
-                hintText: 'Tuliskan penjelasan singkat',
-                controller: _descriptionController,
-                maxLines: 2,
-                isRequired: true,
-                validator: (value) => (value == null || value.trim().isEmpty)
-                    ? 'Deskripsi materi wajib diisi.'
-                    : null,
-              ),
-              const SizedBox(height: 14),
-              AppTextField(
-                label: 'Judul sorotan (Highlight)',
-                hintText: 'Misal: Gejala kejang demam',
-                controller: _highlightTitleController,
-                isRequired: true,
-                validator: (value) => (value == null || value.trim().isEmpty)
-                    ? 'Judul sorotan wajib diisi.'
-                    : null,
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Poin-poin materi',
-                style: Theme.of(
-                  context,
-                ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 8),
-              ..._bulletControllers.asMap().entries.map((entry) {
-                final index = entry.key;
-                final controller = entry.value;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: controller,
-                          maxLines: 2,
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            fontWeight: FontWeight.w500,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: 'Tuliskan poin materi disini...',
-                          ),
-                          validator: (value) =>
-                              (index == 0 && (value == null || value.trim().isEmpty))
-                                  ? 'Setidaknya satu poin materi wajib diisi.'
-                                  : null,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox(
-                        width: 56,
-                        height: 56,
-                        child: IconButton(
-                          onPressed: () => _removeBulletField(index),
-                          icon: const Icon(Icons.remove_circle_outline_rounded),
-                          color: AppColors.danger,
-                          padding: EdgeInsets.zero,
-                          style: IconButton.styleFrom(
-                            backgroundColor: AppColors.danger.withValues(alpha: 0.1),
-                            foregroundColor: AppColors.danger,
-                            minimumSize: const Size(56, 56),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+    return Stack(
+      children: [
+        Container(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Form(
+            key: _formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.topic == null ? 'Tambah Materi' : 'Ubah Materi',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 18),
+                  AppTextField(
+                    label: 'Kategori materi',
+                    hintText: 'Misal: Pengertian',
+                    controller: _tabLabelController,
+                    isRequired: true,
+                    validator: (value) => (value == null || value.trim().isEmpty)
+                        ? 'Kategori materi wajib diisi.'
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+                  AppTextField(
+                    label: 'Judul materi',
+                    hintText: 'Masukkan judul materi',
+                    controller: _titleController,
+                    isRequired: true,
+                    validator: (value) => (value == null || value.trim().isEmpty)
+                        ? 'Judul materi wajib diisi.'
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+                  AppTextField(
+                    label: 'Deskripsi materi',
+                    hintText: 'Tuliskan penjelasan singkat',
+                    controller: _descriptionController,
+                    maxLines: 2,
+                    isRequired: true,
+                    validator: (value) => (value == null || value.trim().isEmpty)
+                        ? 'Deskripsi materi wajib diisi.'
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+                  AppTextField(
+                    label: 'Judul sorotan (Highlight)',
+                    hintText: 'Misal: Gejala kejang demam',
+                    controller: _highlightTitleController,
+                    isRequired: true,
+                    validator: (value) => (value == null || value.trim().isEmpty)
+                        ? 'Judul sorotan wajib diisi.'
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Poin-poin materi',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  ..._bulletControllers.asMap().entries.map((entry) {
+                    final index = entry.key;
+                    final controller = entry.value;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: controller,
+                              maxLines: 2,
+                              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                fontWeight: FontWeight.w500,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'Tuliskan poin materi disini...',
+                              ),
+                              validator: (value) =>
+                                  (index == 0 && (value == null || value.trim().isEmpty))
+                                      ? 'Setidaknya satu poin materi wajib diisi.'
+                                      : null,
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: 56,
+                            height: 56,
+                            child: IconButton(
+                              onPressed: () => _removeBulletField(index),
+                              icon: const Icon(Icons.remove_circle_outline_rounded),
+                              color: AppColors.danger,
+                              padding: EdgeInsets.zero,
+                              style: IconButton.styleFrom(
+                                backgroundColor: AppColors.danger.withValues(alpha: 0.1),
+                                foregroundColor: AppColors.danger,
+                                minimumSize: const Size(56, 56),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                  AppSecondaryButton(
+                    label: 'Tambah Poin',
+                    icon: Icons.add_circle_outline_rounded,
+                    foregroundColor: AppColors.adminPrimary,
+                    borderColor: AppColors.adminAccent.withValues(alpha: 0.55),
+                    onPressed: _addBulletField,
+                  ),
+                  const SizedBox(height: 14),
+                  const SizedBox(height: 8),
+                  AdminAssetManagerCard(
+                    assets: _mediaAssets,
+                    isBusy: _isAssetBusy,
+                    busyLabel: _effectiveAssetBusyLabel,
+                    emptyLabel: 'Belum ada foto atau video materi.',
+                    helperText:
+                        'Foto lokal: JPG/JPEG/PNG/WEBP, maks 6 MB, akan dikompres sebelum diunggah. Video lokal: MP4/MOV/M4V/WEBM, maks 25 MB.',
+                    onAddImage: () => unawaited(_chooseImageSource()),
+                    onAddVideo: () => unawaited(_chooseVideoSource()),
+                    onEditAsset: (index) => unawaited(_editAssetAt(index)),
+                    onRemoveAsset: _removeAsset,
+                  ),
+                  const SizedBox(height: 16),
+                  AppPrimaryButton(
+                    label: widget.topic == null
+                        ? 'Simpan Materi'
+                        : 'Perbarui Materi',
+                    loadingLabel: 'Menyimpan materi...',
+                    isLoading: _isSubmitting,
+                    backgroundColor: AppColors.adminPrimary,
+                    onPressed: _submit,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (_isAssetBusy)
+          Positioned.fill(
+            child: Container(
+              color: Colors.black.withValues(alpha: 0.5),
+              alignment: Alignment.center,
+              child: Card(
+                elevation: 4,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 20,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CircularProgressIndicator(
+                        color: AppColors.adminPrimary,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        _effectiveAssetBusyLabel ?? 'Memproses aset...',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
                       ),
                     ],
                   ),
-                );
-              }),
-              AppSecondaryButton(
-                label: 'Tambah Poin',
-                icon: Icons.add_circle_outline_rounded,
-                foregroundColor: AppColors.adminPrimary,
-                borderColor: AppColors.adminAccent.withValues(alpha: 0.55),
-                onPressed: _addBulletField,
+                ),
               ),
-              const SizedBox(height: 14),
-              const SizedBox(height: 8),
-              AdminAssetManagerCard(
-                assets: _mediaAssets,
-                isBusy: _isAssetBusy,
-                busyLabel: _effectiveAssetBusyLabel,
-                emptyLabel: 'Belum ada foto atau video materi.',
-                helperText:
-                    'Foto lokal: JPG/JPEG/PNG/WEBP, maks 6 MB, akan dikompres sebelum diunggah. Video lokal: MP4/MOV/M4V/WEBM, maks 25 MB.',
-                onAddImage: () => unawaited(_chooseImageSource()),
-                onAddVideo: () => unawaited(_chooseVideoSource()),
-                onEditAsset: (index) => unawaited(_editAssetAt(index)),
-                onRemoveAsset: _removeAsset,
-              ),
-              const SizedBox(height: 16),
-              AppPrimaryButton(
-                label: widget.topic == null
-                    ? 'Simpan Materi'
-                    : 'Perbarui Materi',
-                loadingLabel: 'Menyimpan materi...',
-                isLoading: _isSubmitting,
-                backgroundColor: AppColors.adminPrimary,
-                onPressed: _submit,
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
+      ],
     );
   }
 }

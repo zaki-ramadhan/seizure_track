@@ -1543,155 +1543,194 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final content = AppContentScope.of(context);
-    return Container(
-      padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                widget.step == null ? 'Tambah Langkah' : 'Ubah Langkah',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 18),
-              RichText(
-                text: TextSpan(
-                  text: 'Nomor urutan',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-                  children: [
-                    TextSpan(
-                      text: ' *',
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: Colors.red,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
+    return Stack(
+      children: [
+        Container(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, bottomInset + 20),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Form(
+            key: _formKey,
+            child: SingleChildScrollView(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _numberController,
-                      keyboardType: TextInputType.number,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: '${_initialSuggestedNumber ?? 1}',
-                      ),
-                      validator: (value) {
-                        final number = int.tryParse((value ?? '').trim());
-                        if (number == null || number <= 0) {
-                          return 'Nomor urutan harus lebih dari 0.';
-                        }
-                        if (content.isGuideNumberTaken(
-                          number,
-                          excludingId: widget.step?.id,
-                        )) {
-                          return 'Nomor urutan sudah dipakai langkah lain.';
-                        }
-                        return null;
-                      },
+                  Text(
+                    widget.step == null ? 'Tambah Langkah' : 'Ubah Langkah',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 18),
+                  RichText(
+                    text: TextSpan(
+                      text: 'Nomor urutan',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                      children: [
+                        TextSpan(
+                          text: ' *',
+                          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                            color: Colors.red,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  if (widget.step == null) ...[
-                    const SizedBox(width: 8),
-                    Tooltip(
-                      message: 'Kembalikan ke nomor default',
-                      child: SizedBox(
-                        width: 56,
-                        height: 56,
-                        child: IconButton(
-                          onPressed: _resetNumberToInitialSuggestion,
-                          icon: const Icon(Icons.refresh_rounded),
-                          color: AppColors.textSecondary,
-                          padding: EdgeInsets.zero,
-                          style: IconButton.styleFrom(
-                            backgroundColor: AppColors.surfaceMuted,
-                            foregroundColor: AppColors.textSecondary,
-                            minimumSize: const Size(56, 56),
-                            side: const BorderSide(color: AppColors.border),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                  const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _numberController,
+                          keyboardType: TextInputType.number,
+                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w500,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: '${_initialSuggestedNumber ?? 1}',
+                          ),
+                          validator: (value) {
+                            final number = int.tryParse((value ?? '').trim());
+                            if (number == null || number <= 0) {
+                              return 'Nomor urutan harus lebih dari 0.';
+                            }
+                            if (content.isGuideNumberTaken(
+                              number,
+                              excludingId: widget.step?.id,
+                            )) {
+                              return 'Nomor urutan sudah dipakai langkah lain.';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                      if (widget.step == null) ...[
+                        const SizedBox(width: 8),
+                        Tooltip(
+                          message: 'Kembalikan ke nomor default',
+                          child: SizedBox(
+                            width: 56,
+                            height: 56,
+                            child: IconButton(
+                              onPressed: _resetNumberToInitialSuggestion,
+                              icon: const Icon(Icons.refresh_rounded),
+                              color: AppColors.textSecondary,
+                              padding: EdgeInsets.zero,
+                              style: IconButton.styleFrom(
+                                backgroundColor: AppColors.surfaceMuted,
+                                foregroundColor: AppColors.textSecondary,
+                                minimumSize: const Size(56, 56),
+                                side: const BorderSide(color: AppColors.border),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  AppTextField(
+                    label: 'Judul langkah',
+                    hintText: 'Masukkan judul langkah',
+                    controller: _titleController,
+                    isRequired: true,
+                    validator: (value) => (value == null || value.trim().isEmpty)
+                        ? 'Judul langkah wajib diisi.'
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+                  AppTextField(
+                    label: 'Penjelasan langkah',
+                    hintText: 'Tuliskan isi panduan',
+                    controller: _descriptionController,
+                    maxLines: 3,
+                    isRequired: true,
+                    validator: (value) => (value == null || value.trim().isEmpty)
+                        ? 'Penjelasan langkah wajib diisi.'
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+                  const SizedBox(height: 8),
+                  AdminAssetManagerCard(
+                    assets: _mediaAssets,
+                    isBusy: _isAssetBusy,
+                    busyLabel: _effectiveAssetBusyLabel,
+                    accentColor: _guideAccentForNumber(
+                      int.tryParse(_numberController.text.trim()) ?? 1,
                     ),
-                  ],
+                    helperText:
+                        'Foto lokal: JPG/JPEG/PNG/WEBP, maks 6 MB, akan dikompres sebelum diunggah. Video lokal: MP4/MOV/M4V/WEBM, maks 25 MB. $_cloudinarySetupHint',
+                    onAddImage: () {
+                      unawaited(_chooseImageSource());
+                    },
+                    onAddVideo: () {
+                      unawaited(_chooseVideoSource());
+                    },
+                    onEditAsset: (index) {
+                      unawaited(_editAssetAt(index));
+                    },
+                    onRemoveAsset: _removeAsset,
+                  ),
+                  const SizedBox(height: 16),
+                  AppPrimaryButton(
+                    label: widget.step == null
+                        ? 'Simpan Langkah'
+                        : 'Perbarui Langkah',
+                    loadingLabel: 'Menyimpan langkah...',
+                    isLoading: _isSubmitting,
+                    backgroundColor: AppColors.adminPrimary,
+                    onPressed: _submit,
+                  ),
                 ],
               ),
-              const SizedBox(height: 14),
-              AppTextField(
-                label: 'Judul langkah',
-                hintText: 'Masukkan judul langkah',
-                controller: _titleController,
-                isRequired: true,
-                validator: (value) => (value == null || value.trim().isEmpty)
-                    ? 'Judul langkah wajib diisi.'
-                    : null,
-              ),
-              const SizedBox(height: 14),
-              AppTextField(
-                label: 'Penjelasan langkah',
-                hintText: 'Tuliskan isi panduan',
-                controller: _descriptionController,
-                maxLines: 3,
-                isRequired: true,
-                validator: (value) => (value == null || value.trim().isEmpty)
-                    ? 'Penjelasan langkah wajib diisi.'
-                    : null,
-              ),
-              const SizedBox(height: 14),
-              const SizedBox(height: 8),
-              AdminAssetManagerCard(
-                assets: _mediaAssets,
-                isBusy: _isAssetBusy,
-                busyLabel: _effectiveAssetBusyLabel,
-                accentColor: _guideAccentForNumber(
-                  int.tryParse(_numberController.text.trim()) ?? 1,
-                ),
-                helperText:
-                    'Foto lokal: JPG/JPEG/PNG/WEBP, maks 6 MB, akan dikompres sebelum diunggah. Video lokal: MP4/MOV/M4V/WEBM, maks 25 MB. $_cloudinarySetupHint',
-                onAddImage: () {
-                  unawaited(_chooseImageSource());
-                },
-                onAddVideo: () {
-                  unawaited(_chooseVideoSource());
-                },
-                onEditAsset: (index) {
-                  unawaited(_editAssetAt(index));
-                },
-                onRemoveAsset: _removeAsset,
-              ),
-              const SizedBox(height: 16),
-              AppPrimaryButton(
-                label: widget.step == null
-                    ? 'Simpan Langkah'
-                    : 'Perbarui Langkah',
-                loadingLabel: 'Menyimpan langkah...',
-                isLoading: _isSubmitting,
-                backgroundColor: AppColors.adminPrimary,
-                onPressed: _submit,
-              ),
-            ],
+            ),
           ),
         ),
-      ),
+        if (_isAssetBusy)
+          Positioned.fill(
+            child: Container(
+              color: Colors.black.withValues(alpha: 0.5),
+              alignment: Alignment.center,
+              child: Card(
+                elevation: 4,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 20,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CircularProgressIndicator(
+                        color: AppColors.adminPrimary,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        _effectiveAssetBusyLabel ?? 'Memproses aset...',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

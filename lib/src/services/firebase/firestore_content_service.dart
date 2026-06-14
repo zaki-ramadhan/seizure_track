@@ -24,56 +24,102 @@ class FirestoreContentService {
   String get _projectId => _firestore.app.options.projectId;
   bool get _preferRestForWrites => !kIsWeb && Platform.isWindows;
 
+  Future<QuerySnapshot<Map<String, dynamic>>> _getWithFallback(
+    Query<Map<String, dynamic>> query,
+  ) async {
+    try {
+      return await query.get().timeout(const Duration(seconds: 4));
+    } catch (_) {
+      try {
+        return await query.get(const GetOptions(source: Source.cache));
+      } catch (e) {
+        rethrow;
+      }
+    }
+  }
+
+  Future<bool> _checkInternetQuick() async {
+    if (kIsWeb) return true;
+    try {
+      final result = await InternetAddress.lookup('dns.google')
+          .timeout(const Duration(seconds: 2));
+      return result.isNotEmpty && result[0].rawAddress.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> ensureDefaults() async {
-    final topics = await _educationTopics
-        .limit(1)
-        .get()
-        .timeout(_operationTimeout);
-    
-    final guidesQuery = await _guideSteps.get().timeout(_operationTimeout);
-    final hasUpdatedGuides = guidesQuery.docs.any((doc) => doc.id == 'guide-7');
-    if (!hasUpdatedGuides && guidesQuery.docs.isNotEmpty) {
-      for (final doc in guidesQuery.docs) {
-        if (doc.id.startsWith('guide-')) {
-          await _guideSteps.doc(doc.id).delete().timeout(_operationTimeout);
+    try {
+      final topicsQuery = await _getWithFallback(_educationTopics);
+      bool forceReSeedTopics = false;
+      final hasVideosInTopics = topicsQuery.docs.any((doc) {
+        final data = doc.data();
+        final mediaList = data['mediaAssets'] as List<dynamic>? ?? const [];
+        return mediaList.any((media) => media is Map && media['typeKey'] == 'video');
+      });
+      if (hasVideosInTopics && topicsQuery.docs.isNotEmpty) {
+        final isOnline = await _checkInternetQuick();
+        if (isOnline) {
+          for (final doc in topicsQuery.docs) {
+            await _educationTopics.doc(doc.id).delete().timeout(_operationTimeout);
+          }
+          forceReSeedTopics = true;
         }
       }
-    }
 
-    final reminders = await _reminders
-        .limit(1)
-        .get()
-        .timeout(_operationTimeout);
-    
-    final guides = await _guideSteps.limit(1).get().timeout(_operationTimeout);
-    if (topics.docs.isNotEmpty &&
-        guides.docs.isNotEmpty &&
-        reminders.docs.isNotEmpty) {
-      return;
-    }
+      final guidesQuery = await _getWithFallback(_guideSteps);
+      final hasUpdatedGuides = guidesQuery.docs.any((doc) => doc.id == 'guide-7');
+      if (!hasUpdatedGuides && guidesQuery.docs.isNotEmpty) {
+        final isOnline = await _checkInternetQuick();
+        if (isOnline) {
+          for (final doc in guidesQuery.docs) {
+            if (doc.id.startsWith('guide-')) {
+              await _guideSteps.doc(doc.id).delete().timeout(_operationTimeout);
+            }
+          }
+        }
+      }
 
-    final batch = _firestore.batch();
-    if (topics.docs.isEmpty) {
-      for (final topic in AppContentDefaults.educationTopics) {
-        batch.set(_educationTopics.doc(topic.id), topic.toJson());
+      final reminders = await _getWithFallback(_reminders.limit(1));
+      final guides = await _getWithFallback(_guideSteps.limit(1));
+      final topics = await _getWithFallback(_educationTopics.limit(1));
+      
+      if (topics.docs.isNotEmpty &&
+          guides.docs.isNotEmpty &&
+          reminders.docs.isNotEmpty &&
+          !forceReSeedTopics) {
+        return;
       }
-    }
-    if (guides.docs.isEmpty) {
-      for (final step in AppContentDefaults.guideSteps) {
-        batch.set(_guideSteps.doc(step.id), step.toJson());
+
+      final isOnline = await _checkInternetQuick();
+      if (isOnline) {
+        final batch = _firestore.batch();
+        if (topics.docs.isEmpty || forceReSeedTopics) {
+          for (final topic in AppContentDefaults.educationTopics) {
+            batch.set(_educationTopics.doc(topic.id), topic.toJson());
+          }
+        }
+        if (guides.docs.isEmpty) {
+          for (final step in AppContentDefaults.guideSteps) {
+            batch.set(_guideSteps.doc(step.id), step.toJson());
+          }
+        }
+        if (reminders.docs.isEmpty) {
+          for (final reminder in AppContentDefaults.reminders) {
+            batch.set(_reminders.doc(reminder.id), reminder.toJson());
+          }
+        }
+        await batch.commit().timeout(_operationTimeout);
       }
+    } catch (_) {
+      // Ignore seeding errors in offline mode
     }
-    if (reminders.docs.isEmpty) {
-      for (final reminder in AppContentDefaults.reminders) {
-        batch.set(_reminders.doc(reminder.id), reminder.toJson());
-      }
-    }
-    await batch.commit().timeout(_operationTimeout);
   }
 
   Future<List<EducationTopic>> getEducationTopics() async {
     try {
-      final query = await _educationTopics.get().timeout(_operationTimeout);
+      final query = await _getWithFallback(_educationTopics);
       final items = query.docs
           .map((doc) => EducationTopic.fromJson(doc.data()))
           .toList(growable: false);
@@ -94,7 +140,7 @@ class FirestoreContentService {
 
   Future<List<GuideStep>> getGuideSteps() async {
     try {
-      final query = await _guideSteps.get().timeout(_operationTimeout);
+      final query = await _getWithFallback(_guideSteps);
       final items = query.docs
           .map((doc) => GuideStep.fromJson(doc.data()))
           .toList(growable: false);
@@ -113,7 +159,7 @@ class FirestoreContentService {
 
   Future<List<ReminderItem>> getReminders() async {
     try {
-      final query = await _reminders.get().timeout(_operationTimeout);
+      final query = await _getWithFallback(_reminders);
       return query.docs
           .map((doc) => ReminderItem.fromJson(doc.data()))
           .toList(growable: false);

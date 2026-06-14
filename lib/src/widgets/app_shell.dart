@@ -11,6 +11,8 @@ import '../screens/incident/incident_screen.dart';
 import '../screens/notifications/notifications_screen.dart';
 import '../theme/app_colors.dart';
 
+import 'offline_banner.dart';
+
 enum AppBottomTab { home, education, incident, notifications, account }
 
 class AppShell extends StatelessWidget {
@@ -73,7 +75,14 @@ class AppShell extends StatelessWidget {
         actions: actionWidgets,
       ),
       body: SafeArea(
-        child: ColoredBox(color: AppColors.background, child: child),
+        child: Column(
+          children: [
+            const OfflineBanner(),
+            Expanded(
+              child: ColoredBox(color: AppColors.background, child: child),
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: bottomTab == null
           ? null

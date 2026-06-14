@@ -9,6 +9,8 @@ import '../../widgets/guide_media_widgets.dart';
 import '../../widgets/guide_video_player_sheet.dart';
 import '../education/education_screen.dart';
 
+import '../../widgets/guide_embedded_video_player.dart';
+
 Color _guideAccentForNumber(int number) {
   // Lerp from primaryDark (deep blue) to secondary (vibrant teal) across 7 steps
   final t = (number - 1).clamp(0, 6) / 6.0;
@@ -25,25 +27,28 @@ class GuideScreen extends StatefulWidget {
 }
 
 class _GuideScreenState extends State<GuideScreen> {
-  final Set<String> _expandedStepIds = <String>{};
+  String? _expandedStepId;
   bool _didSeedInitialExpandedStep = false;
 
   void _syncExpandedSteps(List<GuideStep> steps) {
+    if (steps.isEmpty) return;
     final validIds = steps.map((step) => step.id).toSet();
-    _expandedStepIds.removeWhere((id) => !validIds.contains(id));
+    if (_expandedStepId != null && !validIds.contains(_expandedStepId)) {
+      _expandedStepId = null;
+    }
     if (!_didSeedInitialExpandedStep && steps.isNotEmpty) {
-      _expandedStepIds.add(steps.first.id);
+      _expandedStepId = steps.first.id;
       _didSeedInitialExpandedStep = true;
     }
   }
 
   void _toggleStep(String stepId) {
     setState(() {
-      if (_expandedStepIds.contains(stepId)) {
-        _expandedStepIds.remove(stepId);
-        return;
+      if (_expandedStepId == stepId) {
+        _expandedStepId = null;
+      } else {
+        _expandedStepId = stepId;
       }
-      _expandedStepIds.add(stepId);
     });
   }
 
@@ -83,7 +88,7 @@ class _GuideScreenState extends State<GuideScreen> {
           final step = steps[index - 1];
           return _GuideStepCard(
             step: step,
-            isExpanded: _expandedStepIds.contains(step.id),
+            isExpanded: _expandedStepId == step.id,
             onToggle: () => _toggleStep(step.id),
           );
         },
@@ -295,7 +300,9 @@ class _GuideStepCard extends StatelessWidget {
                     ? CrossFadeState.showSecond
                     : CrossFadeState.showFirst,
                 firstChild: const SizedBox(width: double.infinity),
-                secondChild: _GuideStepDetails(step: step, accent: accent),
+                secondChild: isExpanded
+                    ? _GuideStepDetails(step: step, accent: accent)
+                    : const SizedBox(width: double.infinity),
               ),
             ),
           ],
@@ -313,7 +320,8 @@ class _GuideStepDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mediaAssets = step.displayMediaAssets;
+    final videoAssets = step.videoAssets;
+    final imageAssets = step.imageAssets;
 
     return Container(
       width: double.infinity,
@@ -332,13 +340,21 @@ class _GuideStepDetails extends StatelessWidget {
               ),
             ),
           ],
-          if (mediaAssets.isNotEmpty) ...[
+          if (videoAssets.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            GuideEmbeddedVideoPlayer(
+              videoUrl: videoAssets.first.videoUrl,
+              accent: accent,
+              isActive: true,
+            ),
+          ],
+          if (imageAssets.isNotEmpty) ...[
             const SizedBox(height: 14),
             LayoutBuilder(
               builder: (context, constraints) {
                 const spacing = 12.0;
                 final maxWidth = constraints.maxWidth;
-                final columnCount = mediaAssets.length == 1
+                final columnCount = imageAssets.length == 1
                     ? 1
                     : maxWidth >= 560
                     ? 2
@@ -349,7 +365,7 @@ class _GuideStepDetails extends StatelessWidget {
                   spacing: spacing,
                   runSpacing: spacing,
                   children: [
-                    for (final asset in mediaAssets)
+                    for (final asset in imageAssets)
                       SizedBox(
                         width: tileWidth,
                         child: _GuideMediaTile(
