@@ -83,10 +83,8 @@ class FirestoreContentService {
 
       final reminders = await _getWithFallback(_reminders.limit(1));
       final guides = await _getWithFallback(_guideSteps.limit(1));
-      final topics = await _getWithFallback(_educationTopics.limit(1));
-      
-      if (topics.docs.isNotEmpty &&
-          guides.docs.isNotEmpty &&
+
+      if (guides.docs.isNotEmpty &&
           reminders.docs.isNotEmpty &&
           !forceReSeedTopics) {
         return;
@@ -95,11 +93,7 @@ class FirestoreContentService {
       final isOnline = await _checkInternetQuick();
       if (isOnline) {
         final batch = _firestore.batch();
-        if (topics.docs.isEmpty || forceReSeedTopics) {
-          for (final topic in AppContentDefaults.educationTopics) {
-            batch.set(_educationTopics.doc(topic.id), topic.toJson());
-          }
-        }
+        // Topics are fully user-managed via admin panel — never auto-seed.
         if (guides.docs.isEmpty) {
           for (final step in AppContentDefaults.guideSteps) {
             batch.set(_guideSteps.doc(step.id), step.toJson());

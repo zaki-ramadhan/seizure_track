@@ -78,6 +78,16 @@ class _GuideVideoPlayerSheetState extends State<GuideVideoPlayerSheet> {
   }
 
   Future<VideoPlayerController> _buildVideoController(String url) async {
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      if (!kIsWeb && File(url).existsSync()) {
+        setState(() {
+          _downloadProgress = 1.0;
+        });
+        return VideoPlayerController.file(File(url));
+      }
+      return VideoPlayerController.networkUrl(Uri.parse(url));
+    }
+
     if (kIsWeb) {
       return VideoPlayerController.networkUrl(Uri.parse(url));
     }

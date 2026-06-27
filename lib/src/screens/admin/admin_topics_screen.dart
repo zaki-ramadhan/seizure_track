@@ -73,8 +73,20 @@ class _AdminTopicsScreenState extends State<AdminTopicsScreen> {
   @override
   Widget build(BuildContext context) {
     final content = AppContentScope.of(context);
-    final topics = content.primaryEducationTopics;
+    final topics = content.primaryEducationTopics.where((t) => t.id != 'global-video').toList();
     final filteredTopics = topics.where(_matchesTopic).toList();
+
+    final globalVideoTopic = content.primaryEducationTopics.firstWhere(
+      (t) => t.id == 'global-video',
+      orElse: () => const EducationTopic(
+        id: 'global-video',
+        tabLabel: '',
+        title: '',
+        description: '',
+        highlightTitle: '',
+        bullets: [],
+      ),
+    );
 
     return AdminShell(
       title: 'Materi Edukasi',
@@ -83,6 +95,12 @@ class _AdminTopicsScreenState extends State<AdminTopicsScreen> {
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         children: [
           _TopicsHeader(onAction: () => _showTopicForm(context)),
+          const SizedBox(height: 18),
+          _GlobalVideoSection(
+            globalVideoTopic: globalVideoTopic,
+            onEdit: () => _showTopicForm(context, topic: globalVideoTopic),
+            onDelete: () => _deleteGlobalVideo(context, globalVideoTopic),
+          ),
           const SizedBox(height: 18),
           AppTextField(
             label: 'Cari materi',
@@ -179,6 +197,35 @@ class _AdminTopicsScreenState extends State<AdminTopicsScreen> {
         return;
       }
       AppFeedback.error(context, 'Materi belum bisa dihapus. Coba lagi.');
+    }
+  }
+
+  Future<void> _deleteGlobalVideo(BuildContext context, EducationTopic globalVideoTopic) async {
+    final content = AppContentScope.of(context);
+    final confirmed = await AppDialogs.confirm(
+      context,
+      title: 'Hapus Video Utama',
+      message: 'Hapus video utama edukasi? Konten akan kembali menggunakan gambar default.',
+      confirmText: 'Hapus',
+      danger: true,
+    );
+
+    if (confirmed != true) {
+      return;
+    }
+
+    try {
+      final topic = globalVideoTopic.copyWith(mediaAssets: const []);
+      await content.upsertEducationTopic(topic);
+      if (!context.mounted) {
+        return;
+      }
+      AppFeedback.success(context, 'Video utama berhasil dihapus.');
+    } catch (_) {
+      if (!context.mounted) {
+        return;
+      }
+      AppFeedback.error(context, 'Video utama belum bisa dihapus. Coba lagi.');
     }
   }
 }
@@ -281,11 +328,10 @@ class _TopicCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            topic.description,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            'Berisi: ${topic.imageAssets.length} poster',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
               height: 1.45,
             ),
           ),
@@ -518,9 +564,6 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
   final _formKey = GlobalKey<FormState>();
   final _tabLabelController = TextEditingController();
   final _titleController = TextEditingController();
-  final _descriptionController = TextEditingController();
-  final _highlightTitleController = TextEditingController();
-  final List<TextEditingController> _bulletControllers = [];
   final List<AdminMediaDraft> _mediaAssets = [];
   final CloudinaryUploadService _uploadService = CloudinaryUploadService();
   bool _isSubmitting = false;
@@ -533,49 +576,22 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
     final topic = widget.topic;
     if (topic == null) {
       _tabLabelController.text = 'Pengertian';
-      _bulletControllers.add(TextEditingController());
       return;
     }
     _tabLabelController.text = topic.tabLabel;
     _titleController.text = topic.title;
-    _descriptionController.text = topic.description;
-    _highlightTitleController.text = topic.highlightTitle;
-    final bullets = topic.bullets.isEmpty ? [''] : topic.bullets;
-    for (final bullet in bullets) {
-      _bulletControllers.add(TextEditingController(text: bullet));
-    }
     _mediaAssets
       ..clear()
-      ..addAll(topic.displayMediaAssets.map(AdminMediaDraft.fromAsset));
+      ..addAll(topic.displayMediaAssets
+          .where((asset) => asset.isImage)
+          .map(AdminMediaDraft.fromAsset));
   }
 
   @override
   void dispose() {
     _tabLabelController.dispose();
     _titleController.dispose();
-    _descriptionController.dispose();
-    _highlightTitleController.dispose();
-    for (final controller in _bulletControllers) {
-      controller.dispose();
-    }
     super.dispose();
-  }
-
-  void _addBulletField() {
-    setState(() {
-      _bulletControllers.add(TextEditingController());
-    });
-  }
-
-  void _removeBulletField(int index) {
-    if (_bulletControllers.length <= 1) {
-      _bulletControllers[index].clear();
-      setState(() {});
-      return;
-    }
-    final controller = _bulletControllers.removeAt(index);
-    controller.dispose();
-    setState(() {});
   }
 
   int get _videoAssetCount => _mediaAssets.where((item) => item.isVideo).length;
@@ -1264,7 +1280,8 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) {
+    final isGlobalVideo = widget.topic?.id == 'global-video';
+    if (!isGlobalVideo && !_formKey.currentState!.validate()) {
       return;
     }
 
@@ -1278,19 +1295,13 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
       final topicId = widget.topic?.id ?? 'topic-${DateTime.now().millisecondsSinceEpoch}';
       final persistedAssets = await _persistDraftAssets(topicId);
 
-      final bullets = _bulletControllers
-          .map((controller) => controller.text)
-          .map((item) => item.trim())
-          .where((item) => item.isNotEmpty)
-          .toList(growable: false);
-
       final topic = EducationTopic(
         id: topicId,
-        tabLabel: _tabLabelController.text.trim(),
-        title: _titleController.text.trim(),
-        description: _descriptionController.text.trim(),
-        highlightTitle: _highlightTitleController.text.trim(),
-        bullets: bullets,
+        tabLabel: isGlobalVideo ? 'Video Utama' : _tabLabelController.text.trim(),
+        title: isGlobalVideo ? 'Video Utama Edukasi' : _titleController.text.trim(),
+        description: '',
+        highlightTitle: '',
+        bullets: const [],
         mediaAssets: persistedAssets,
       );
 
@@ -1399,6 +1410,8 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final isGlobalVideo = widget.topic?.id == 'global-video';
+
     return Stack(
       children: [
         Container(
@@ -1414,134 +1427,55 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    widget.topic == null ? 'Tambah Materi' : 'Ubah Materi',
+                    isGlobalVideo
+                        ? 'Kelola Video Utama'
+                        : (widget.topic == null ? 'Tambah Materi' : 'Ubah Materi'),
                     style: Theme.of(
                       context,
-                    ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                    ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 18),
-                  AppTextField(
-                    label: 'Kategori materi',
-                    hintText: 'Misal: Pengertian',
-                    controller: _tabLabelController,
-                    isRequired: true,
-                    validator: (value) => (value == null || value.trim().isEmpty)
-                        ? 'Kategori materi wajib diisi.'
-                        : null,
-                  ),
-                  const SizedBox(height: 14),
-                  AppTextField(
-                    label: 'Judul materi',
-                    hintText: 'Masukkan judul materi',
-                    controller: _titleController,
-                    isRequired: true,
-                    validator: (value) => (value == null || value.trim().isEmpty)
-                        ? 'Judul materi wajib diisi.'
-                        : null,
-                  ),
-                  const SizedBox(height: 14),
-                  AppTextField(
-                    label: 'Deskripsi materi',
-                    hintText: 'Tuliskan penjelasan singkat',
-                    controller: _descriptionController,
-                    maxLines: 2,
-                    isRequired: true,
-                    validator: (value) => (value == null || value.trim().isEmpty)
-                        ? 'Deskripsi materi wajib diisi.'
-                        : null,
-                  ),
-                  const SizedBox(height: 14),
-                  AppTextField(
-                    label: 'Judul sorotan (Highlight)',
-                    hintText: 'Misal: Gejala kejang demam',
-                    controller: _highlightTitleController,
-                    isRequired: true,
-                    validator: (value) => (value == null || value.trim().isEmpty)
-                        ? 'Judul sorotan wajib diisi.'
-                        : null,
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Poin-poin materi',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  ..._bulletControllers.asMap().entries.map((entry) {
-                    final index = entry.key;
-                    final controller = entry.value;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: controller,
-                              maxLines: 2,
-                              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                fontWeight: FontWeight.w500,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: 'Tuliskan poin materi disini...',
-                              ),
-                              validator: (value) =>
-                                  (index == 0 && (value == null || value.trim().isEmpty))
-                                      ? 'Setidaknya satu poin materi wajib diisi.'
-                                      : null,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          SizedBox(
-                            width: 56,
-                            height: 56,
-                            child: IconButton(
-                              onPressed: () => _removeBulletField(index),
-                              icon: const Icon(Icons.remove_circle_outline_rounded),
-                              color: AppColors.danger,
-                              padding: EdgeInsets.zero,
-                              style: IconButton.styleFrom(
-                                backgroundColor: AppColors.danger.withValues(alpha: 0.1),
-                                foregroundColor: AppColors.danger,
-                                minimumSize: const Size(56, 56),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
-                  AppSecondaryButton(
-                    label: 'Tambah Poin',
-                    icon: Icons.add_circle_outline_rounded,
-                    foregroundColor: AppColors.adminPrimary,
-                    borderColor: AppColors.adminAccent.withValues(alpha: 0.55),
-                    onPressed: _addBulletField,
-                  ),
-                  const SizedBox(height: 14),
-                  const SizedBox(height: 8),
+                  if (!isGlobalVideo) ...[
+                    AppTextField(
+                      label: 'Kategori materi',
+                      hintText: 'Misal: Pengertian',
+                      controller: _tabLabelController,
+                      isRequired: true,
+                      validator: (value) => (value == null || value.trim().isEmpty)
+                          ? 'Kategori materi wajib diisi.'
+                          : null,
+                    ),
+                    const SizedBox(height: 14),
+                    AppTextField(
+                      label: 'Judul materi',
+                      hintText: 'Masukkan judul materi',
+                      controller: _titleController,
+                      isRequired: true,
+                      validator: (value) => (value == null || value.trim().isEmpty)
+                          ? 'Judul materi wajib diisi.'
+                          : null,
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   AdminAssetManagerCard(
                     assets: _mediaAssets,
                     isBusy: _isAssetBusy,
                     busyLabel: _effectiveAssetBusyLabel,
-                    emptyLabel: 'Belum ada foto atau video materi.',
-                    helperText:
-                        'Foto lokal: JPG/JPEG/PNG/WEBP, maks 6 MB, akan dikompres sebelum diunggah. Video lokal: MP4/MOV/M4V/WEBM, maks 25 MB.',
-                    onAddImage: () => unawaited(_chooseImageSource()),
-                    onAddVideo: () => unawaited(_chooseVideoSource()),
+                    emptyLabel: isGlobalVideo ? 'Belum ada video utama.' : 'Belum ada poster materi.',
+                    helperText: isGlobalVideo
+                        ? 'Video: MP4/MOV/M4V/WEBM (maks 25 MB).'
+                        : 'Foto: JPG/PNG/WEBP (maks 6 MB).',
+                    onAddImage: isGlobalVideo ? null : () => unawaited(_chooseImageSource()),
+                    onAddVideo: isGlobalVideo ? () => unawaited(_chooseVideoSource()) : null,
                     onEditAsset: (index) => unawaited(_editAssetAt(index)),
                     onRemoveAsset: _removeAsset,
                   ),
                   const SizedBox(height: 16),
                   AppPrimaryButton(
-                    label: widget.topic == null
-                        ? 'Simpan Materi'
-                        : 'Perbarui Materi',
-                    loadingLabel: 'Menyimpan materi...',
+                    label: isGlobalVideo
+                        ? 'Simpan Video'
+                        : (widget.topic == null ? 'Simpan Materi' : 'Perbarui Materi'),
+                    loadingLabel: 'Menyimpan...',
                     isLoading: _isSubmitting,
                     backgroundColor: AppColors.adminPrimary,
                     onPressed: _submit,
@@ -1635,6 +1569,171 @@ class _SearchResultEmptyState extends StatelessWidget {
               height: 1.45,
             ),
             textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GlobalVideoSection extends StatelessWidget {
+  const _GlobalVideoSection({
+    required this.globalVideoTopic,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final EducationTopic globalVideoTopic;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasVideo = globalVideoTopic.videoAssets.isNotEmpty;
+    const accent = AppColors.adminPrimary;
+
+    return SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Video Utama Edukasi',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Video global yang akan tampil di atas semua tab materi edukasi klien.',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: AppColors.textSecondary,
+                            height: 1.4,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Icon(
+                Icons.video_library_rounded,
+                color: accent.withValues(alpha: 0.8),
+                size: 28,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (!hasVideo)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceMuted,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.video_collection_outlined,
+                    size: 40,
+                    color: AppColors.textSecondary.withValues(alpha: 0.5),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Belum ada video utama.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                  ),
+                ],
+              ),
+            )
+          else
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: InkWell(
+                  onTap: () => openAdminMediaPreview(
+                    context,
+                    globalVideoTopic.videoAssets.first,
+                    accent: accent,
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: GuideMediaThumbnail(
+                          accent: accent,
+                          memoryBytes: globalVideoTopic.videoAssets.first.previewImageBytes,
+                          networkUrl: globalVideoTopic.videoAssets.first.videoUrl.isNotEmpty
+                              ? globalVideoTopic.videoAssets.first.imageUrl
+                              : null,
+                          isVideo: true,
+                        ),
+                      ),
+                      Positioned(
+                        left: 12,
+                        bottom: 12,
+                        right: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.65),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            globalVideoTopic.videoAssets.first.videoLabel.isNotEmpty
+                                ? globalVideoTopic.videoAssets.first.videoLabel
+                                : 'Video Utama',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: AppSecondaryButton(
+                  label: hasVideo ? 'Ubah Video' : 'Unggah Video',
+                  icon: hasVideo ? Icons.edit_outlined : Icons.upload_rounded,
+                  foregroundColor: accent,
+                  borderColor: AppColors.adminAccent.withValues(alpha: 0.55),
+                  verticalPadding: 12,
+                  onPressed: onEdit,
+                ),
+              ),
+              if (hasVideo) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: AppSecondaryButton(
+                    label: 'Hapus',
+                    icon: Icons.delete_outline_rounded,
+                    foregroundColor: AppColors.danger,
+                    borderColor: AppColors.danger.withValues(alpha: 0.25),
+                    verticalPadding: 12,
+                    onPressed: onDelete,
+                  ),
+                ),
+              ],
+            ],
           ),
         ],
       ),

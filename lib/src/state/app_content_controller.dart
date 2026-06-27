@@ -148,11 +148,8 @@ class AppContentController extends ChangeNotifier {
   static List<EducationTopic> _sanitizeEducationTopics(
     List<EducationTopic> items,
   ) {
-    const tabOrder = ['Pengertian', 'Penyebab', 'Tanda Gejala'];
-    final filtered = items.where((item) {
-      if (!tabOrder.contains(item.tabLabel)) {
-        return false;
-      }
+    // Only strip debug/runtime artifacts — never fall back to hardcoded defaults.
+    return items.where((item) {
       final haystack = [
         item.id,
         item.tabLabel,
@@ -162,21 +159,7 @@ class AppContentController extends ChangeNotifier {
         ...item.bullets,
       ].join(' ').toLowerCase();
       return !haystack.contains('debug') && !haystack.contains('runtime');
-    }).toList(growable: false);
-
-    final sanitized = <EducationTopic>[];
-    for (final tabLabel in tabOrder) {
-      final match = filtered.where((item) => item.tabLabel == tabLabel);
-      if (match.isNotEmpty) {
-        sanitized.add(match.first);
-        continue;
-      }
-      final fallback = AppContentDefaults.educationTopics.firstWhere(
-        (item) => item.tabLabel == tabLabel,
-      );
-      sanitized.add(fallback);
-    }
-    return sanitized;
+    }).toList();
   }
 
   static List<GuideStep> _sortGuideSteps(List<GuideStep> items) {

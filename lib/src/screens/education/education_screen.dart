@@ -1,6 +1,7 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:photo_view/photo_view.dart';
+import 'package:photo_view/photo_view_gallery.dart';
 
 import '../../data/app_content.dart';
 import '../../state/app_content_controller.dart';
@@ -8,8 +9,8 @@ import '../../theme/app_colors.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/content_cards.dart';
 import '../../widgets/guide_media_widgets.dart';
-import '../../widgets/guide_video_player_sheet.dart';
 import '../../widgets/guide_embedded_video_player.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../dashboard/dashboard_screen.dart';
 
 class EducationScreen extends StatelessWidget {
@@ -21,7 +22,8 @@ class EducationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = AppContentScope.of(context);
-    final topics = content.primaryEducationTopics;
+    final rawTopics = content.primaryEducationTopics;
+    final topics = rawTopics.where((t) => t.id != 'global-video').toList();
 
     if (topics.isEmpty) {
       return AppShell(
@@ -36,217 +38,260 @@ class EducationScreen extends StatelessWidget {
       );
     }
 
-    return DefaultTabController(
-      length: topics.length,
-      child: AppShell(
-        title: 'Edukasi',
-        bottomTab: AppBottomTab.education,
-        fallbackRoute: DashboardScreen.routeName,
-        child: Column(
+    final showTabs = topics.length > 1;
+
+    final headerInfoCard = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceMuted,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceMuted,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Icon(
-                        Icons.health_and_safety_outlined,
-                        color: AppColors.primary,
-                        size: 24,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Kejang Demam',
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Materi singkat untuk membantu orang tua memahami kondisi dan langkah awal penanganan.',
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: AppColors.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(
+                Icons.health_and_safety_outlined,
+                color: AppColors.primary,
+                size: 24,
               ),
             ),
-            TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              labelPadding: const EdgeInsets.symmetric(horizontal: 16),
-              dividerColor: AppColors.border,
-              indicatorColor: AppColors.primary,
-              indicatorWeight: 2.2,
-              labelColor: AppColors.textPrimary,
-              unselectedLabelColor: AppColors.textSecondary,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w700),
-              tabs: topics.map((topic) => Tab(text: topic.tabLabel)).toList(),
-            ),
+            const SizedBox(width: 12),
             Expanded(
-              child: TabBarView(
-                children: topics
-                    .map(
-                      (topic) => ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                        children: [
-                          if (topic.videoAssets.isEmpty && topic.imageAssets.isEmpty)
-                            Container(
-                              height: 240,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF5FAFC),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Align(
-                                alignment: const Alignment(0, 0.8),
-                                child: Image.asset(
-                                  _educationImagePath,
-                                  width: 220,
-                                  height: 220,
-                                  fit: BoxFit.contain,
-                                ),
-                              ),
-                            )
-                          else ...[
-                            // Render all custom videos if present
-                            for (final video in topic.videoAssets)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: EducationTopicVideoPlayer(
-                                  videoUrl: video.videoUrl,
-                                  topicIndex: topics.indexOf(topic),
-                                  previewImageBytes: video.previewImageBytes,
-                                ),
-                              ),
-                            // Render all custom images if present
-                            if (topic.imageAssets.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              LayoutBuilder(
-                                builder: (context, constraints) {
-                                  const spacing = 12.0;
-                                  final maxWidth = constraints.maxWidth;
-                                  final columnCount = topic.imageAssets.length == 1
-                                      ? 1
-                                      : maxWidth >= 560
-                                      ? 2
-                                      : 1;
-                                  final tileWidth =
-                                      (maxWidth - ((columnCount - 1) * spacing)) / columnCount;
-                                  return Wrap(
-                                    spacing: spacing,
-                                    runSpacing: spacing,
-                                    children: [
-                                      for (final asset in topic.imageAssets)
-                                        SizedBox(
-                                          width: tileWidth,
-                                          child: _EducationMediaTile(
-                                            asset: asset,
-                                            onTap: () => _openEducationMediaPreview(context, asset),
-                                          ),
-                                        ),
-                                    ],
-                                  );
-                                },
-                              ),
-                            ],
-                          ],
-                          const SizedBox(height: 18),
-                          Text(
-                            topic.title,
-                            style: Theme.of(context).textTheme.headlineSmall
-                                ?.copyWith(fontWeight: FontWeight.w800),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            topic.description,
-                            style: Theme.of(context).textTheme.bodyLarge
-                                ?.copyWith(
-                                  height: 1.55,
-                                  color: AppColors.textPrimary,
-                                ),
-                          ),
-                          const SizedBox(height: 18),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(18),
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceMuted,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  topic.highlightTitle,
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.w800),
-                                ),
-                                const SizedBox(height: 14),
-                                ...topic.bullets.map(
-                                  (bullet) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 12),
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        const Padding(
-                                          padding: EdgeInsets.only(top: 5),
-                                          child: Icon(
-                                            Icons.circle,
-                                            size: 7,
-                                            color: AppColors.primary,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Text(
-                                            bullet,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodyMedium
-                                                ?.copyWith(
-                                                  color: AppColors.textPrimary,
-                                                  height: 1.45,
-                                                ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                    .toList(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Kejang Demam',
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Materi singkat untuk membantu orang tua memahami kondisi dan langkah awal penanganan.',
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(color: AppColors.textSecondary),
+                  ),
+                ],
               ),
             ),
           ],
         ),
       ),
+    );
+
+    final videoSection = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: _UnifiedVideoSection(
+        videoAssets: rawTopics.any((t) => t.id == 'global-video')
+            ? rawTopics.firstWhere((t) => t.id == 'global-video').videoAssets
+            : rawTopics.expand((topic) => topic.videoAssets).toList(),
+        educationImagePath: _educationImagePath,
+      ),
+    );
+
+    if (showTabs) {
+      final tabController = DefaultTabController(
+        length: topics.length,
+        child: AppShell(
+          title: 'Edukasi',
+          bottomTab: AppBottomTab.education,
+          fallbackRoute: DashboardScreen.routeName,
+          child: NestedScrollView(
+            headerSliverBuilder: (context, innerBoxIsScrolled) {
+              return [
+                SliverToBoxAdapter(
+                  child: Column(
+                    children: [
+                      headerInfoCard,
+                      videoSection,
+                      const SizedBox(height: 12),
+                    ],
+                  ),
+                ),
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _SliverTabBarDelegate(
+                    TabBar(
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.start,
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 16),
+                      dividerColor: AppColors.border,
+                      indicatorColor: AppColors.primary,
+                      indicatorWeight: 2.2,
+                      labelColor: AppColors.textPrimary,
+                      unselectedLabelColor: AppColors.textSecondary,
+                      labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+                      tabs: topics.map((topic) => Tab(text: topic.tabLabel)).toList(),
+                    ),
+                  ),
+                ),
+              ];
+            },
+            body: TabBarView(
+              children: topics
+                  .map((topic) => _buildTopicContent(context, topic, showTitle: true))
+                  .toList(),
+            ),
+          ),
+        ),
+      );
+      return tabController;
+    }
+
+    // If 1 topic only, a single scrollable ListView for the entire page body!
+    final topic = topics.first;
+    return AppShell(
+      title: 'Edukasi',
+      bottomTab: AppBottomTab.education,
+      fallbackRoute: DashboardScreen.routeName,
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          headerInfoCard,
+          videoSection,
+          if (topic.title.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+              child: Text(
+                topic.title,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+              ),
+            ),
+          ] else
+            const SizedBox(height: 20),
+          if (topic.imageAssets.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                children: [
+                  for (int i = 0; i < topic.imageAssets.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: _EducationPosterCard(
+                        asset: topic.imageAssets[i],
+                        onTap: () => _openPosterGallery(
+                          context,
+                          assets: topic.imageAssets,
+                          initialIndex: i,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ] else ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 54, horizontal: 16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF7FAFC),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: const Color(0xFFE8EEF2),
+                    width: 1,
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.photo_library_outlined,
+                      size: 40,
+                      color: AppColors.textSecondary.withValues(alpha: 0.65),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Belum ada poster edukasi untuk topik ini.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopicContent(BuildContext context, EducationTopic topic, {required bool showTitle}) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      children: [
+        if (showTitle && topic.title.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Text(
+            topic.title,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+          ),
+          const SizedBox(height: 14),
+        ],
+        if (topic.imageAssets.isNotEmpty) ...[
+          for (int i = 0; i < topic.imageAssets.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: _EducationPosterCard(
+                asset: topic.imageAssets[i],
+                onTap: () => _openPosterGallery(
+                  context,
+                  assets: topic.imageAssets,
+                  initialIndex: i,
+                ),
+              ),
+            ),
+        ] else ...[
+          const SizedBox(height: 20),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 54, horizontal: 16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF7FAFC),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: const Color(0xFFE8EEF2),
+                width: 1,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.photo_library_outlined,
+                  size: 40,
+                  color: AppColors.textSecondary.withValues(alpha: 0.65),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Belum ada poster edukasi untuk topik ini.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -311,54 +356,34 @@ class _EducationTopicVideoPlayerState extends State<EducationTopicVideoPlayer> {
   }
 }
 
-void _openEducationMediaPreview(BuildContext context, GuideMediaAsset asset) {
-  if (asset.isImage && asset.previewImageBytes != null) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => Dialog(
-        insetPadding: const EdgeInsets.all(20),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(22),
-          child: InteractiveViewer(
-            minScale: 0.8,
-            maxScale: 3,
-            child: Image.memory(
-              asset.previewImageBytes!,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-            ),
-          ),
-        ),
+void _openPosterGallery(
+  BuildContext context, {
+  required List<GuideMediaAsset> assets,
+  required int initialIndex,
+}) {
+  final imageAssets = assets.where((a) => a.isImage).toList();
+  if (imageAssets.isEmpty) return;
+  final clampedIndex = initialIndex.clamp(0, imageAssets.length - 1);
+  Navigator.push<void>(
+    context,
+    PageRouteBuilder(
+      fullscreenDialog: true,
+      opaque: false,
+      barrierColor: Colors.black,
+      transitionDuration: const Duration(milliseconds: 220),
+      pageBuilder: (context, animation, secondaryAnimation) => _PosterGalleryPage(
+        assets: imageAssets,
+        initialIndex: clampedIndex,
       ),
-    );
-    return;
-  }
-
-  if (asset.isImage && asset.imageSource.isNotEmpty) {
-    showDialog<void>(
-      context: context,
-      builder: (context) =>
-          GuideMediaNetworkImageDialog(imageUrl: asset.imageSource),
-    );
-    return;
-  }
-
-  if (asset.isVideo && asset.videoUrl.trim().isNotEmpty) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => GuideVideoPlayerSheet(
-        title: 'Video Materi',
-        videoUrl: asset.videoUrl,
-        accent: AppColors.primary,
-      ),
-    );
-  }
+      transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+          FadeTransition(opacity: animation, child: child),
+    ),
+  );
 }
 
-class _EducationMediaTile extends StatelessWidget {
-  const _EducationMediaTile({
+
+class _EducationPosterCard extends StatelessWidget {
+  const _EducationPosterCard({
     required this.asset,
     required this.onTap,
   });
@@ -368,61 +393,249 @@ class _EducationMediaTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const accent = AppColors.primary;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Ink(
-        decoration: BoxDecoration(
-          color: AppColors.surfaceMuted,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.border),
-        ),
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(18),
-              ),
-              child: AspectRatio(
-                aspectRatio: 16 / 9,
-                child: GuideMediaThumbnail(
-                  accent: accent,
-                  memoryBytes: asset.previewImageBytes,
-                  networkUrl: asset.isImage ? asset.imageSource : null,
-                  isVideo: asset.isVideo,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(18),
+            if (asset.previewImageBytes != null && asset.previewImageBytes!.isNotEmpty)
+              Image.memory(
+                asset.previewImageBytes!,
+                fit: BoxFit.fitWidth,
+                gaplessPlayback: true,
+              )
+            else if (asset.imageSource.trim().isNotEmpty)
+              CachedNetworkImage(
+                imageUrl: asset.imageSource.trim(),
+                fit: BoxFit.fitWidth,
+                placeholder: (context, url) => const AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: GuideMediaLoadingSkeleton(),
+                ),
+                errorWidget: (context, url, error) => const AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Center(
+                    child: Icon(Icons.broken_image_outlined, size: 32, color: AppColors.textSecondary),
                   ),
                 ),
+              )
+            else
+              const AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Center(
+                  child: Icon(Icons.image_outlined, size: 32, color: AppColors.textSecondary),
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              color: AppColors.surfaceMuted,
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: Text(
-                      asset.isImage ? 'Lihat foto' : 'Putar video',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
+                  Text(
+                    'Sentuh untuk memperbesar',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w500,
+                        ),
                   ),
-                  Icon(
-                    asset.isImage
-                        ? Icons.zoom_in_rounded
-                        : Icons.play_arrow_rounded,
+                  const Icon(
+                    Icons.zoom_in_rounded,
                     size: 18,
-                    color: accent,
+                    color: AppColors.primary,
                   ),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _UnifiedVideoSection extends StatelessWidget {
+  const _UnifiedVideoSection({
+    required this.videoAssets,
+    required this.educationImagePath,
+  });
+
+  final List<GuideMediaAsset> videoAssets;
+  final String educationImagePath;
+
+  @override
+  Widget build(BuildContext context) {
+    if (videoAssets.isEmpty) {
+      return Container(
+        height: 240,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF5FAFC),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Align(
+          alignment: const Alignment(0, 0.8),
+          child: Image.asset(
+            educationImagePath,
+            width: 220,
+            height: 220,
+            fit: BoxFit.contain,
+          ),
+        ),
+      );
+    }
+
+    final video = videoAssets.first;
+    return GuideEmbeddedVideoPlayer(
+      videoUrl: video.videoUrl,
+      accent: AppColors.primary,
+      isActive: true,
+      autoplay: false,
+      previewImageBytes: video.previewImageBytes,
+    );
+  }
+}
+
+class _SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
+  _SliverTabBarDelegate(this.tabBar);
+
+  final TabBar tabBar;
+
+  @override
+  double get minExtent => tabBar.preferredSize.height;
+  @override
+  double get maxExtent => tabBar.preferredSize.height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overridesHeader) {
+    return Container(
+      color: Colors.white,
+      child: tabBar,
+    );
+  }
+
+  @override
+  bool shouldRebuild(_SliverTabBarDelegate oldDelegate) {
+    return false;
+  }
+}
+
+class _PosterGalleryPage extends StatefulWidget {
+  const _PosterGalleryPage({
+    required this.assets,
+    required this.initialIndex,
+  });
+
+  final List<GuideMediaAsset> assets;
+  final int initialIndex;
+
+  @override
+  State<_PosterGalleryPage> createState() => _PosterGalleryPageState();
+}
+
+class _PosterGalleryPageState extends State<_PosterGalleryPage> {
+  late int _currentIndex;
+  late PageController _pageController;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialIndex;
+    _pageController = PageController(initialPage: widget.initialIndex);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
+  }
+
+  ImageProvider _providerFor(GuideMediaAsset asset) {
+    if (asset.previewImageBytes != null) {
+      return MemoryImage(asset.previewImageBytes!);
+    }
+    return NetworkImage(asset.imageSource);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          PhotoViewGallery.builder(
+            pageController: _pageController,
+            itemCount: widget.assets.length,
+            onPageChanged: (i) => setState(() => _currentIndex = i),
+            scrollPhysics: const BouncingScrollPhysics(),
+            backgroundDecoration: const BoxDecoration(color: Colors.black),
+            builder: (context, index) {
+              final asset = widget.assets[index];
+              return PhotoViewGalleryPageOptions(
+                imageProvider: _providerFor(asset),
+                minScale: PhotoViewComputedScale.contained,
+                maxScale: PhotoViewComputedScale.covered * 4,
+                initialScale: PhotoViewComputedScale.contained,
+                errorBuilder: (context, error, stackTrace) => const Center(
+                  child: Icon(Icons.broken_image_outlined, size: 64, color: Colors.white38),
+                ),
+              );
+            },
+            loadingBuilder: (context, event) => const Center(
+              child: CircularProgressIndicator(color: Colors.white),
+            ),
+          ),
+          // Top bar: close button + counter
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Row(
+                  children: [
+                    ClipOval(
+                      child: Material(
+                        color: Colors.black54,
+                        child: IconButton(
+                          icon: const Icon(Icons.close_rounded, color: Colors.white),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    if (widget.assets.length > 1)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.black54,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          '${_currentIndex + 1} / ${widget.assets.length}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

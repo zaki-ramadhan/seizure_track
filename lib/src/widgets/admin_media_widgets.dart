@@ -1,7 +1,8 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:photo_view/photo_view.dart';
 import '../data/app_content.dart';
 import '../theme/app_colors.dart';
 import 'app_buttons.dart';
@@ -70,7 +71,7 @@ class AdminMediaDraft {
       imageData: imageData,
       imageUrl: imageUrl,
       imageStoragePath: imageStoragePath,
-      videoUrl: videoUrl,
+      videoUrl: videoUrl.trim().isNotEmpty ? videoUrl : pendingFilePath,
       videoStoragePath: videoStoragePath,
       videoLabel: videoLabel,
       previewImageData: previewImageData,
@@ -151,8 +152,8 @@ class AdminAssetManagerCard extends StatelessWidget {
     required this.isBusy,
     required this.busyLabel,
     required this.helperText,
-    required this.onAddImage,
-    required this.onAddVideo,
+    this.onAddImage,
+    this.onAddVideo,
     required this.onEditAsset,
     required this.onRemoveAsset,
     this.accentColor = AppColors.adminPrimary,
@@ -163,8 +164,8 @@ class AdminAssetManagerCard extends StatelessWidget {
   final bool isBusy;
   final String? busyLabel;
   final String helperText;
-  final VoidCallback onAddImage;
-  final VoidCallback onAddVideo;
+  final VoidCallback? onAddImage;
+  final VoidCallback? onAddVideo;
   final ValueChanged<int> onEditAsset;
   final ValueChanged<int> onRemoveAsset;
   final Color accentColor;
@@ -242,31 +243,34 @@ class AdminAssetManagerCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(
-                      child: AppSecondaryButton(
-                        label: 'Tambah Foto',
-                        icon: Icons.photo_library_outlined,
-                        foregroundColor: accentColor,
-                        borderColor: accentColor.withValues(
-                          alpha: 0.55,
+                    if (onAddImage != null)
+                      Expanded(
+                        child: AppSecondaryButton(
+                          label: 'Tambah Foto',
+                          icon: Icons.photo_library_outlined,
+                          foregroundColor: accentColor,
+                          borderColor: accentColor.withValues(
+                            alpha: 0.55,
+                          ),
+                          verticalPadding: 14,
+                          onPressed: isBusy ? null : onAddImage,
                         ),
-                        verticalPadding: 14,
-                        onPressed: isBusy ? null : onAddImage,
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: AppSecondaryButton(
-                        label: 'Tambah Video',
-                        icon: Icons.video_library_outlined,
-                        foregroundColor: accentColor,
-                        borderColor: accentColor.withValues(
-                          alpha: 0.55,
+                    if (onAddImage != null && onAddVideo != null)
+                      const SizedBox(width: 12),
+                    if (onAddVideo != null)
+                      Expanded(
+                        child: AppSecondaryButton(
+                          label: 'Tambah Video',
+                          icon: Icons.video_library_outlined,
+                          foregroundColor: accentColor,
+                          borderColor: accentColor.withValues(
+                            alpha: 0.55,
+                          ),
+                          verticalPadding: 14,
+                          onPressed: isBusy ? null : onAddVideo,
                         ),
-                        verticalPadding: 14,
-                        onPressed: isBusy ? null : onAddVideo,
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -477,21 +481,12 @@ void openAdminMediaPreview(
   Color accent = AppColors.adminPrimary,
 }) {
   if (asset.isImage && asset.previewImageBytes != null) {
-    showDialog<void>(
-      context: context,
-      builder: (context) => Dialog(
-        insetPadding: const EdgeInsets.all(20),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(22),
-          child: InteractiveViewer(
-            minScale: 0.8,
-            maxScale: 3,
-            child: Image.memory(
-              asset.previewImageBytes!,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-            ),
-          ),
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => _AdminFullscreenImagePage.memory(
+          bytes: asset.previewImageBytes!,
         ),
       ),
     );
@@ -499,10 +494,14 @@ void openAdminMediaPreview(
   }
 
   if (asset.isImage && asset.imageSource.isNotEmpty) {
-    showDialog<void>(
-      context: context,
-      builder: (context) =>
-          GuideMediaNetworkImageDialog(imageUrl: asset.imageSource),
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => _AdminFullscreenImagePage.network(
+          url: asset.imageSource,
+        ),
+      ),
     );
     return;
   }
@@ -516,6 +515,63 @@ void openAdminMediaPreview(
         title: 'Preview Video',
         videoUrl: asset.videoUrl,
         accent: accent,
+      ),
+    );
+  }
+}
+
+class _AdminFullscreenImagePage extends StatefulWidget {
+  const _AdminFullscreenImagePage.memory({required Uint8List bytes})
+      : _bytes = bytes,
+        _url = null;
+
+  const _AdminFullscreenImagePage.network({required String url})
+      : _url = url,
+        _bytes = null;
+
+  final Uint8List? _bytes;
+  final String? _url;
+
+  @override
+  State<_AdminFullscreenImagePage> createState() => _AdminFullscreenImagePageState();
+}
+
+class _AdminFullscreenImagePageState extends State<_AdminFullscreenImagePage> {
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
+
+  @override
+  void dispose() {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final imageProvider = widget._bytes != null
+        ? MemoryImage(widget._bytes!) as ImageProvider
+        : NetworkImage(widget._url!);
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: GestureDetector(
+        onTap: () => Navigator.pop(context),
+        child: PhotoView(
+          imageProvider: imageProvider,
+          minScale: PhotoViewComputedScale.contained,
+          maxScale: PhotoViewComputedScale.covered * 4,
+          initialScale: PhotoViewComputedScale.contained,
+          backgroundDecoration: const BoxDecoration(color: Colors.black),
+          loadingBuilder: (context, event) => const Center(
+            child: CircularProgressIndicator(color: Colors.white),
+          ),
+          errorBuilder: (context, error, stackTrace) => const Center(
+            child: Icon(Icons.broken_image_outlined, size: 64, color: Colors.white38),
+          ),
+        ),
       ),
     );
   }
