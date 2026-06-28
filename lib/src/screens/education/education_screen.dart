@@ -88,16 +88,6 @@ class EducationScreen extends StatelessWidget {
       ),
     );
 
-    final videoSection = Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-      child: _UnifiedVideoSection(
-        videoAssets: rawTopics.any((t) => t.id == 'global-video')
-            ? rawTopics.firstWhere((t) => t.id == 'global-video').videoAssets
-            : rawTopics.expand((topic) => topic.videoAssets).toList(),
-        educationImagePath: _educationImagePath,
-      ),
-    );
-
     if (showTabs) {
       final tabController = DefaultTabController(
         length: topics.length,
@@ -112,7 +102,6 @@ class EducationScreen extends StatelessWidget {
                   child: Column(
                     children: [
                       headerInfoCard,
-                      videoSection,
                       const SizedBox(height: 12),
                     ],
                   ),
@@ -158,7 +147,13 @@ class EducationScreen extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           headerInfoCard,
-          videoSection,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: _UnifiedVideoSection(
+              videoAssets: topics.first.videoAssets,
+              educationImagePath: _educationImagePath,
+            ),
+          ),
           if (topic.title.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
@@ -232,9 +227,17 @@ class EducationScreen extends StatelessWidget {
   }
 
   Widget _buildTopicContent(BuildContext context, EducationTopic topic, {required bool showTitle}) {
+    final videoSection = Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 12),
+      child: _UnifiedVideoSection(
+        videoAssets: topic.videoAssets,
+        educationImagePath: _educationImagePath,
+      ),
+    );
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
+        videoSection,
         if (showTitle && topic.title.isNotEmpty) ...[
           const SizedBox(height: 18),
           Text(

@@ -7,7 +7,7 @@ import '../../widgets/app_shell.dart';
 import '../../widgets/content_cards.dart';
 import '../../widgets/guide_media_widgets.dart';
 import '../../widgets/guide_video_player_sheet.dart';
-import '../education/education_screen.dart';
+import '../dashboard/dashboard_screen.dart';
 
 import '../../widgets/guide_embedded_video_player.dart';
 
@@ -61,8 +61,8 @@ class _GuideScreenState extends State<GuideScreen> {
     if (steps.isEmpty) {
       return AppShell(
         title: 'Panduan Darurat',
-        bottomTab: AppBottomTab.education,
-        fallbackRoute: EducationScreen.routeName,
+        bottomTab: AppBottomTab.home,
+        fallbackRoute: DashboardScreen.routeName,
         child: const Center(
           child: AppEmptyState(
             message: 'Belum ada panduan darurat kejang demam.',
@@ -73,8 +73,8 @@ class _GuideScreenState extends State<GuideScreen> {
 
     return AppShell(
       title: 'Panduan Darurat',
-      bottomTab: AppBottomTab.education,
-      fallbackRoute: EducationScreen.routeName,
+      bottomTab: AppBottomTab.home,
+      fallbackRoute: DashboardScreen.routeName,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         itemCount: steps.length + 1,
