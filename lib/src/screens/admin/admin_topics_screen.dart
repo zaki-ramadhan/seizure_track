@@ -487,7 +487,7 @@ class _TopicFormSheet extends StatefulWidget {
 class _TopicFormSheetState extends State<_TopicFormSheet> {
   static const _maxSourceImageBytes = 6 * 1024 * 1024;
   static const _maxStoredImageBytes = 360 * 1024;
-  static const _maxUploadVideoBytes = 25 * 1024 * 1024;
+  static const _maxUploadVideoBytes = 250 * 1024 * 1024;
   static const _maxMediaAssetCount = 6;
   static const _maxVideoAssetCount = 2;
   static const _supportedImageExtensions = <String>{
@@ -600,7 +600,7 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
       localLabel: 'Unggah file lokal',
       urlLabel: 'Gunakan tautan luar',
       helper:
-          'Video lokal akan diunggah ke layanan media materi. Jika ukuran lebih dari 25 MB, gunakan tautan video langsung dari luar.',
+          'Video lokal akan diunggah ke layanan media materi. Jika ukuran lebih dari 250 MB, gunakan tautan video langsung dari luar.',
     );
     if (!mounted || source == null) {
       return;
@@ -797,7 +797,7 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
         }
         if (file.size > _maxUploadVideoBytes) {
           throw const _EducationMediaProcessingException(
-            'Ukuran video lokal maksimal 25 MB. Gunakan tautan luar untuk video yang lebih besar.',
+            'Ukuran video lokal maksimal 250 MB. Gunakan tautan luar untuk video yang lebih besar.',
           );
         }
 
@@ -1418,7 +1418,7 @@ class _TopicFormSheetState extends State<_TopicFormSheet> {
                     isBusy: _isAssetBusy,
                     busyLabel: _effectiveAssetBusyLabel,
                     emptyLabel: 'Belum ada media materi.',
-                    helperText: 'Foto: JPG/PNG/WEBP (maks 6 MB). Video: MP4/MOV/WEBM (maks 25 MB).',
+                    helperText: 'Foto: JPG/PNG/WEBP (maks 6 MB). Video: MP4/MOV/WEBM (maks 250 MB).',
                     onAddImage: () => unawaited(_chooseImageSource()),
                     onAddVideo: () => unawaited(_chooseVideoSource()),
                     onEditAsset: (index) => unawaited(_editAssetAt(index)),

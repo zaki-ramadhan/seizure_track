@@ -625,7 +625,7 @@ class _GuideFormSheet extends StatefulWidget {
 class _GuideFormSheetState extends State<_GuideFormSheet> {
   static const _maxSourceImageBytes = 6 * 1024 * 1024;
   static const _maxStoredImageBytes = 360 * 1024;
-  static const _maxUploadVideoBytes = 25 * 1024 * 1024;
+  static const _maxUploadVideoBytes = 250 * 1024 * 1024;
   static const _maxMediaAssetCount = 6;
   static const _maxVideoAssetCount = 2;
   static const _supportedImageExtensions = <String>{
@@ -769,7 +769,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
       localLabel: 'Unggah file lokal',
       urlLabel: 'Gunakan tautan luar',
       helper:
-          'Video lokal akan diunggah ke layanan media aplikasi. Jika ukuran lebih dari 25 MB, gunakan tautan video langsung dari luar.',
+          'Video lokal akan diunggah ke layanan media aplikasi. Jika ukuran lebih dari 250 MB, gunakan tautan video langsung dari luar.',
     );
     if (!mounted || source == null) {
       return;
@@ -966,7 +966,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
         }
         if (file.size > _maxUploadVideoBytes) {
           throw const _GuideMediaProcessingException(
-            'Ukuran video lokal maksimal 25 MB. Gunakan tautan luar untuk video yang lebih besar.',
+            'Ukuran video lokal maksimal 250 MB. Gunakan tautan luar untuk video yang lebih besar.',
           );
         }
 
@@ -1668,7 +1668,7 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
                       int.tryParse(_numberController.text.trim()) ?? 1,
                     ),
                     helperText:
-                        'Foto lokal: JPG/JPEG/PNG/WEBP, maks 6 MB, akan dikompres sebelum diunggah. Video lokal: MP4/MOV/M4V/WEBM, maks 25 MB. $_cloudinarySetupHint',
+                        'Foto lokal: JPG/JPEG/PNG/WEBP, maks 6 MB, akan dikompres sebelum diunggah. Video lokal: MP4/MOV/M4V/WEBM, maks 250 MB. $_cloudinarySetupHint',
                     onAddImage: () {
                       unawaited(_chooseImageSource());
                     },
