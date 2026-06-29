@@ -189,7 +189,7 @@ class _SplashContent extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Dosen Pembimbing 1:\nNs. Nanang Saprudin, S.Kep., M.Kep.',
+                    'Ns. Nanang Saprudin, S.Kep., M.Kep.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: AppColors.textSecondary,
@@ -199,7 +199,7 @@ class _SplashContent extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Dosen Pembimbing 2:\nNs Neneng Aria Nengsih, S.Kep., M.Kep.',
+                    'Ns Neneng Aria Nengsih, S.Kep., M.Kep.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: AppColors.textSecondary,
