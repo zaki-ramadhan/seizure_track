@@ -135,7 +135,7 @@ class CloudinaryUploadService {
 
   Future<CloudinaryUploadResult> _send(http.MultipartRequest request) async {
     try {
-      final response = await request.send().timeout(const Duration(seconds: 45));
+      final response = await request.send().timeout(const Duration(minutes: 10));
       final responseData = await response.stream.bytesToString();
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
