@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:http/http.dart' as http;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -666,6 +668,10 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
   bool _isSubmitting = false;
   bool _isProcessingMedia = false;
   String? _assetBusyLabel;
+  http.Client? _activeUploadClient;
+  double _uploadProgress = 0.0;
+  String _uploadProgressText = '';
+  bool _isCancelled = false;
 
   @override
   void didChangeDependencies() {
@@ -1406,16 +1412,48 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
 
   Future<List<GuideMediaAsset>> _persistDraftAssets(String stepId) async {
     final persisted = <GuideMediaAsset>[];
+    final uploads = _mediaAssets.where((d) => (d.isImage && d.pendingImageBytes != null) || (d.isVideo && d.pendingFilePath.trim().isNotEmpty)).toList();
+    int currentUpload = 0;
+
     for (final draft in _mediaAssets) {
-      final asset = await _persistSingleDraft(draft: draft, stepId: stepId);
+      final needsUpload = (draft.isImage && draft.pendingImageBytes != null) || (draft.isVideo && draft.pendingFilePath.trim().isNotEmpty);
+      if (needsUpload) {
+        currentUpload++;
+        final typeLabel = draft.isImage ? 'foto' : 'video';
+        setState(() {
+          _assetBusyLabel = 'Mengunggah $typeLabel ($currentUpload/${uploads.length})...';
+          _uploadProgress = 0.0;
+          _uploadProgressText = '';
+        });
+      }
+      final asset = await _persistSingleDraft(
+        draft: draft,
+        stepId: stepId,
+        onProgressUpdate: (sent, total) {
+          if (mounted) {
+            setState(() {
+              _uploadProgress = sent / total;
+              _uploadProgressText = '${(sent / 1024 / 1024).toStringAsFixed(1)} MB / ${(total / 1024 / 1024).toStringAsFixed(1)} MB';
+              if (sent == total) {
+                _assetBusyLabel = 'Memproses di server...';
+              }
+            });
+          }
+        },
+      );
       persisted.add(asset);
     }
+
+    setState(() {
+      _assetBusyLabel = 'Menyimpan data...';
+    });
     return persisted;
   }
 
   Future<GuideMediaAsset> _persistSingleDraft({
     required AdminMediaDraft draft,
     required String stepId,
+    required void Function(int sent, int total) onProgressUpdate,
   }) async {
     if (draft.isImage && draft.pendingImageBytes != null) {
       final publicId =
@@ -1425,6 +1463,8 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
         fileName: '${draft.id}.jpg',
         type: CloudinaryUploadType.image,
         publicId: publicId,
+        client: _activeUploadClient,
+        onProgress: onProgressUpdate,
       );
       return GuideMediaAsset(
         id: draft.id,
@@ -1445,6 +1485,8 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
         fileName: '${draft.id}.$extension',
         type: CloudinaryUploadType.video,
         publicId: publicId,
+        client: _activeUploadClient,
+        onProgress: onProgressUpdate,
       );
       return GuideMediaAsset(
         id: draft.id,
@@ -1472,6 +1514,11 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
+
+    _isCancelled = false;
+    _activeUploadClient = http.Client();
+    _uploadProgress = 0.0;
+    _uploadProgressText = '';
 
     setState(() {
       _isSubmitting = true;
@@ -1515,7 +1562,11 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
       if (!mounted) {
         return;
       }
-      AppFeedback.error(context, error.message);
+      if (_isCancelled) {
+        AppFeedback.info(context, 'Penyimpanan langkah dibatalkan.');
+      } else {
+        AppFeedback.error(context, error.message);
+      }
     } on FirebaseException catch (error) {
       if (!mounted) {
         return;
@@ -1524,16 +1575,24 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
         context,
         firebaseActionErrorMessage(error, actionLabel: 'menyimpan langkah'),
       );
-    } catch (_) {
+    } catch (e) {
       if (!mounted) {
         return;
       }
-      AppFeedback.error(context, 'Langkah belum bisa disimpan. Coba lagi.');
+      if (_isCancelled) {
+        AppFeedback.info(context, 'Penyimpanan langkah dibatalkan.');
+      } else {
+        AppFeedback.error(context, 'Langkah belum bisa disimpan. Coba lagi.');
+      }
     } finally {
+      _activeUploadClient?.close();
+      _activeUploadClient = null;
       if (mounted) {
         setState(() {
           _isSubmitting = false;
           _assetBusyLabel = null;
+          _uploadProgress = 0.0;
+          _uploadProgressText = '';
         });
       }
     }
@@ -1702,21 +1761,61 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
               alignment: Alignment.center,
               child: Card(
                 elevation: 4,
+                margin: const EdgeInsets.symmetric(horizontal: 32),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 20,
-                  ),
+                  padding: const EdgeInsets.all(24),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const CircularProgressIndicator(
-                        color: AppColors.adminPrimary,
-                      ),
-                      const SizedBox(height: 16),
+                      if (_isSubmitting && _uploadProgress > 0.0) ...[
+                        SizedBox(
+                          width: 260,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: LinearProgressIndicator(
+                                  value: _uploadProgress,
+                                  minHeight: 10,
+                                  backgroundColor: AppColors.border,
+                                  valueColor: const AlwaysStoppedAnimation<Color>(
+                                    AppColors.adminPrimary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    '${(_uploadProgress * 100).toInt()}%',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  Text(
+                                    _uploadProgressText,
+                                    style: const TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ] else ...[
+                        const CircularProgressIndicator(
+                          color: AppColors.adminPrimary,
+                        ),
+                      ],
+                      const SizedBox(height: 18),
                       Text(
                         _effectiveAssetBusyLabel ?? 'Memproses aset...',
                         textAlign: TextAlign.center,
@@ -1724,6 +1823,23 @@ class _GuideFormSheetState extends State<_GuideFormSheet> {
                               fontWeight: FontWeight.bold,
                             ),
                       ),
+                      if (_isSubmitting) ...[
+                        const SizedBox(height: 20),
+                        SizedBox(
+                          width: 260,
+                          child: AppSecondaryButton(
+                            label: 'Batal Unggah',
+                            icon: Icons.close,
+                            foregroundColor: AppColors.danger,
+                            borderColor: AppColors.danger.withValues(alpha: 0.3),
+                            verticalPadding: 14,
+                            onPressed: () {
+                              _isCancelled = true;
+                              _activeUploadClient?.close();
+                            },
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

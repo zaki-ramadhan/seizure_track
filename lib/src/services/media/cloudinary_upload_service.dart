@@ -46,6 +46,35 @@ class CloudinaryUploadException implements Exception {
   String toString() => message;
 }
 
+class MultipartRequestWithProgress extends http.MultipartRequest {
+  MultipartRequestWithProgress(
+    super.method,
+    super.url, {
+    this.onProgress,
+  });
+
+  final void Function(int bytesSent, int totalBytes)? onProgress;
+
+  @override
+  http.ByteStream finalize() {
+    final byteStream = super.finalize();
+    if (onProgress == null) return byteStream;
+
+    final total = contentLength;
+    int bytesSent = 0;
+
+    final transformer = StreamTransformer<List<int>, List<int>>.fromHandlers(
+      handleData: (data, sink) {
+        bytesSent += data.length;
+        onProgress!(bytesSent, total);
+        sink.add(data);
+      },
+    );
+
+    return http.ByteStream(byteStream.transform(transformer));
+  }
+}
+
 class CloudinaryUploadService {
   CloudinaryUploadService({CloudinaryUploadConfig? config})
     : _config = config ?? CloudinaryUploadConfig.current;
@@ -91,9 +120,11 @@ class CloudinaryUploadService {
     required CloudinaryUploadType type,
     String? publicId,
     String? folder,
+    void Function(int sent, int total)? onProgress,
+    http.Client? client,
   }) async {
     _ensureReady();
-    final request = http.MultipartRequest('POST', _uploadUri(type))
+    final request = MultipartRequestWithProgress('POST', _uploadUri(type), onProgress: onProgress)
       ..fields['upload_preset'] = _uploadPreset(type)
       ..fields['folder'] = _folder(type, folderOverride: folder);
 
@@ -106,7 +137,7 @@ class CloudinaryUploadService {
       http.MultipartFile.fromBytes('file', bytes, filename: fileName),
     );
 
-    return _send(request);
+    return _send(request, client: client);
   }
 
   Future<CloudinaryUploadResult> uploadFile({
@@ -115,9 +146,11 @@ class CloudinaryUploadService {
     String? fileName,
     String? publicId,
     String? folder,
+    void Function(int sent, int total)? onProgress,
+    http.Client? client,
   }) async {
     _ensureReady();
-    final request = http.MultipartRequest('POST', _uploadUri(type))
+    final request = MultipartRequestWithProgress('POST', _uploadUri(type), onProgress: onProgress)
       ..fields['upload_preset'] = _uploadPreset(type)
       ..fields['folder'] = _folder(type, folderOverride: folder);
 
@@ -130,12 +163,16 @@ class CloudinaryUploadService {
       await http.MultipartFile.fromPath('file', filePath, filename: fileName),
     );
 
-    return _send(request);
+    return _send(request, client: client);
   }
 
-  Future<CloudinaryUploadResult> _send(http.MultipartRequest request) async {
+  Future<CloudinaryUploadResult> _send(
+    http.MultipartRequest request, {
+    http.Client? client,
+  }) async {
+    final activeClient = client ?? http.Client();
     try {
-      final response = await request.send().timeout(const Duration(minutes: 10));
+      final response = await activeClient.send(request).timeout(const Duration(minutes: 10));
       final responseData = await response.stream.bytesToString();
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -161,6 +198,10 @@ class CloudinaryUploadService {
         rethrow;
       }
       throw CloudinaryUploadException(_parseGenericError(e));
+    } finally {
+      if (client == null) {
+        activeClient.close();
+      }
     }
   }
 

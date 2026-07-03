@@ -51,22 +51,6 @@ class FirestoreContentService {
 
   Future<void> ensureDefaults() async {
     try {
-      final topicsQuery = await _getWithFallback(_educationTopics);
-      bool forceReSeedTopics = false;
-      final hasVideosInTopics = topicsQuery.docs.any((doc) {
-        final data = doc.data();
-        final mediaList = data['mediaAssets'] as List<dynamic>? ?? const [];
-        return mediaList.any((media) => media is Map && media['typeKey'] == 'video');
-      });
-      if (hasVideosInTopics && topicsQuery.docs.isNotEmpty) {
-        final isOnline = await _checkInternetQuick();
-        if (isOnline) {
-          for (final doc in topicsQuery.docs) {
-            await _educationTopics.doc(doc.id).delete().timeout(_operationTimeout);
-          }
-          forceReSeedTopics = true;
-        }
-      }
 
       final guidesQuery = await _getWithFallback(_guideSteps);
       final hasUpdatedGuides = guidesQuery.docs.any((doc) => doc.id == 'guide-7');
@@ -85,8 +69,7 @@ class FirestoreContentService {
       final guides = await _getWithFallback(_guideSteps.limit(1));
 
       if (guides.docs.isNotEmpty &&
-          reminders.docs.isNotEmpty &&
-          !forceReSeedTopics) {
+          reminders.docs.isNotEmpty) {
         return;
       }
 
