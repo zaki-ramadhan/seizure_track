@@ -67,16 +67,17 @@ class FirestoreContentService {
 
       final reminders = await _getWithFallback(_reminders.limit(1));
       final guides = await _getWithFallback(_guideSteps.limit(1));
+      final topics = await _getWithFallback(_educationTopics.limit(1));
 
       if (guides.docs.isNotEmpty &&
-          reminders.docs.isNotEmpty) {
+          reminders.docs.isNotEmpty &&
+          topics.docs.isNotEmpty) {
         return;
       }
 
       final isOnline = await _checkInternetQuick();
       if (isOnline) {
         final batch = _firestore.batch();
-        // Topics are fully user-managed via admin panel — never auto-seed.
         if (guides.docs.isEmpty) {
           for (final step in AppContentDefaults.guideSteps) {
             batch.set(_guideSteps.doc(step.id), step.toJson());
@@ -85,6 +86,11 @@ class FirestoreContentService {
         if (reminders.docs.isEmpty) {
           for (final reminder in AppContentDefaults.reminders) {
             batch.set(_reminders.doc(reminder.id), reminder.toJson());
+          }
+        }
+        if (topics.docs.isEmpty) {
+          for (final topic in AppContentDefaults.educationTopics) {
+            batch.set(_educationTopics.doc(topic.id), topic.toJson());
           }
         }
         await batch.commit().timeout(_operationTimeout);

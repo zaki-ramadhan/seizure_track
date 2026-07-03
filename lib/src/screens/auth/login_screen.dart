@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../utils/form_validators.dart';
 import '../../utils/app_feedback.dart';
 import '../../state/app_session.dart';
+import '../../state/app_content_controller.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/app_text_fields.dart';
@@ -87,6 +88,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ? 'Berhasil masuk ke panel admin.'
         : 'Berhasil masuk.';
     AppFeedback.queueSuccess(successMessage);
+    AppContentScope.of(context).load();
     Navigator.pushReplacementNamed(context, targetRoute);
   }
 

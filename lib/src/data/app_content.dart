@@ -459,29 +459,16 @@ class AppContentDefaults {
       ],
     ),
     EducationTopic(
-      id: 'topic-causes',
-      tabLabel: 'Penyebab',
-      title: 'Apa yang memicu kejang demam?',
+      id: 'topic-firstaid',
+      tabLabel: 'Penanganan Pertama',
+      title: 'Langkah Awal Penanganan Kejang Demam',
       description:
-          'Kejang demam biasanya dipicu oleh kenaikan suhu tubuh yang cepat, terutama saat anak sedang mengalami infeksi seperti flu, radang tenggorokan, atau infeksi telinga.',
-      highlightTitle: 'Pemicu yang Sering Ditemui',
+          'Tetap tenang dan lakukan langkah awal penyelamatan seperti memindahkan anak ke area aman, melonggarkan pakaian leher, dan memposisikan kepala anak miring.',
+      highlightTitle: 'Penanganan Utama',
       bullets: [
-        'Demam tinggi yang muncul mendadak.',
-        'Infeksi virus atau bakteri pada anak.',
-        'Riwayat kejang demam pada keluarga dapat meningkatkan risiko.',
-      ],
-    ),
-    EducationTopic(
-      id: 'topic-symptoms',
-      tabLabel: 'Tanda Gejala',
-      title: 'Tanda yang perlu dikenali orang tua',
-      description:
-          'Anak bisa tampak kaku, mata mendelik, tubuh tersentak, dan tidak responsif beberapa saat ketika kejang berlangsung.',
-      highlightTitle: 'Gejala yang Sering Muncul',
-      bullets: [
-        'Tubuh kaku atau bergerak tersentak berulang.',
-        'Tatapan kosong atau mata mendelik ke atas.',
-        'Setelah kejang, anak bisa tampak lemas atau mengantuk.',
+        'Baringkan anak di permukaan datar dan aman.',
+        'Miringkan tubuh anak untuk mencegah tersedak.',
+        'Longgarkan pakaian ketat dan pantau waktu kejang.',
       ],
     ),
   ];

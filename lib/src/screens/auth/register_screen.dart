@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../utils/app_feedback.dart';
 import '../../utils/form_validators.dart';
 import '../../state/app_session.dart';
+import '../../state/app_content_controller.dart';
 import '../../widgets/app_buttons.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/app_text_fields.dart';
@@ -77,6 +78,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
     AppFeedback.queueSuccess('Pendaftaran berhasil.');
+    AppContentScope.of(context).load();
     Navigator.pushReplacementNamed(context, DashboardScreen.routeName);
   }
 
