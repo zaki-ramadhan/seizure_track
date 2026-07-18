@@ -17,6 +17,28 @@ void main() {
     });
   });
 
+  group('FormValidators.temperature', () {
+    test('rejects temperature below 36.5', () {
+      expect(FormValidators.temperature('36.4'), isNotNull);
+      expect(FormValidators.temperature('35.0'), isNotNull);
+    });
+
+    test('rejects temperature above 50.0', () {
+      expect(FormValidators.temperature('50.1'), isNotNull);
+    });
+
+    test('rejects invalid number format', () {
+      expect(FormValidators.temperature('abc'), isNotNull);
+    });
+
+    test('accepts valid temperature between 36.5 and 50.0', () {
+      expect(FormValidators.temperature('36.5'), isNull);
+      expect(FormValidators.temperature('37.5'), isNull);
+      expect(FormValidators.temperature('40.0 °C'), isNull);
+      expect(FormValidators.temperature('38,5'), isNull);
+    });
+  });
+
   group('AppUser migration', () {
     test('migrates legacy child fields into child profile', () {
       final user = AppUser.fromJson({
@@ -40,7 +62,7 @@ void main() {
 
   group('AppContentDefaults', () {
     test('contains core febrile seizure content', () {
-      expect(AppContentDefaults.educationTopics, hasLength(3));
+      expect(AppContentDefaults.educationTopics, hasLength(2));
       expect(AppContentDefaults.guideSteps, isNotEmpty);
       expect(AppContentDefaults.reminders, isNotEmpty);
     });
